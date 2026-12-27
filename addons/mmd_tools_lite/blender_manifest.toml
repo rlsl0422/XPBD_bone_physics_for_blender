@@ -1,7 +1,7 @@
 schema_version = "1.0.0"
 
 id = "mmd_tools_lite"
-version = "0.1.0-beta.1"
+version = "0.1.0-beta.2"
 name = "MMD Tools Lite"
 tagline = "Fast PMX/PMD import, Rigify, face rig, and XPBD bridge"
 maintainer = "rlsl0422"

@@ -987,19 +987,21 @@ def build_face_control_rig(
     ebs = arm_data.edit_bones
     stale = [
         b.name for b in ebs
-        if b.name.startswith(("CTRL_FaceBoard", "CTRL_Eye", "CTRL_Blink", "CTRL_Brow", "CTRL_Mouth", "CTRL_Corner", "FRM_", "SLD_"))
+        if b.name.startswith(("CTRL_FaceBoard", "CTRL_Eye", "CTRL_Blink", "CTRL_Brow", "CTRL_Mouth", "CTRL_Corner", "FRM_", "SLD_", "MCH-Eyes_Parent", "MCH-FaceBoard_Parent"))
     ]
     for sn in stale:
         eb = ebs.get(sn)
         if eb is not None:
             ebs.remove(eb)
 
-    root_eb = ebs.get("root")
+    root_eb = ebs.get("root") or ebs.get("Root") or ebs.get("全ての親")
+    root_target_name = root_eb.name if root_eb is not None else ""
     head_eb = ebs.get("DEF-spine.006") or ebs.get("ORG-spine.006") or ebs.get("Head")
     primary_bones: list[str] = []
     guide_bones: list[str] = []
     board_bones: list[str] = []
     eye_ctrl_bones: list[str] = []
+    mch_bones: list[str] = []
     slider_bone_by_morph: dict[str, str] = {}
     slider_palette_by_bone: dict[str, str] = {}
 
@@ -1007,12 +1009,19 @@ def build_face_control_rig(
         # 1. Compact head-normalized Eye Look-At Goggle (same front band as face dials!)
         if eye_l and eye_r:
             look_y = min(eye_front_y - pad_y - max(0.065, vis_eye_dist * 0.85), eye_center.y - max(0.12, vis_eye_dist * 1.45))
+            mch_e = ebs.new("MCH-Eyes_Parent")
+            mch_e.head = Vector((0.0, look_y, eye_center.z))
+            mch_e.tail = mch_e.head + Vector((0.0, 0.0, max(0.032, vis_eye_dist * 0.40)))
+            mch_e.roll = 0.0
+            mch_e.parent = None
+            mch_e.use_deform = False
+            mch_bones.append(mch_e.name)
+
             m_eb = ebs.new("CTRL_Eyes")
-            m_eb.head = Vector((0.0, look_y, eye_center.z))
-            m_eb.tail = m_eb.head + Vector((0.0, 0.0, max(0.032, vis_eye_dist * 0.40)))
+            m_eb.head = mch_e.head.copy()
+            m_eb.tail = mch_e.tail.copy()
             m_eb.roll = 0.0
-            if root_eb is not None:
-                m_eb.parent = root_eb
+            m_eb.parent = mch_e
             eye_ctrl_bones.append(m_eb.name)
 
             for sd, e_bone in ((".L", eye_l), (".R", eye_r)):
@@ -1047,13 +1056,20 @@ def build_face_control_rig(
                 ceb.parent = root_eb
             primary_bones.append(ceb.name)
 
-        # 3. Secondary Morph Slider HUD Root
+        # 3. Secondary Morph Slider HUD Root (unparented MCH parent avoids root double-transform)
+        mch_fb = ebs.new("MCH-FaceBoard_Parent")
+        mch_fb.head = board_origin.copy()
+        mch_fb.tail = board_origin + Vector((0.0, 0.0, 1.0))
+        mch_fb.roll = 0.0
+        mch_fb.parent = None
+        mch_fb.use_deform = False
+        mch_bones.append(mch_fb.name)
+
         fb_root = ebs.new("CTRL_FaceBoard_Root")
-        fb_root.head = board_origin.copy()
-        fb_root.tail = board_origin + Vector((0.0, 0.0, 1.0))
+        fb_root.head = mch_fb.head.copy()
+        fb_root.tail = mch_fb.tail.copy()
         fb_root.roll = 0.0
-        if root_eb is not None:
-            fb_root.parent = root_eb
+        fb_root.parent = mch_fb
         board_bones.append(fb_root.name)
 
         # 4. Secondary Morph Sliders
@@ -1079,6 +1095,70 @@ def build_face_control_rig(
 
     # --- Configure PoseBones (Shapes, Colors, Limits, Follow-Head) ---
     pbs = rig_obj.pose.bones
+
+    # Prune stale constraint drivers before wiring new parent-switch drivers
+    if rig_obj.animation_data and rig_obj.animation_data.drivers:
+        stale_prefixes = (
+            'pose.bones["CTRL_Eyes"].constraints',
+            'pose.bones["CTRL_FaceBoard_Root"].constraints',
+            'pose.bones["MCH-Eyes_Parent"].constraints',
+            'pose.bones["MCH-FaceBoard_Parent"].constraints',
+        )
+        for fc in list(rig_obj.animation_data.drivers):
+            if fc.data_path.startswith(stale_prefixes):
+                rig_obj.animation_data.drivers.remove(fc)
+
+    def _wire_parent_switch(
+        mch_name: str,
+        ctrl_name: str,
+        r_name: str,
+        h_name: str,
+        con_name: str,
+    ) -> None:
+        mpb = pbs.get(mch_name)
+        if mpb is None:
+            return
+        for old_c in [c for c in mpb.constraints if c.name == con_name or c.type == "ARMATURE"]:
+            mpb.constraints.remove(old_c)
+        if not r_name and not h_name:
+            return
+        con = mpb.constraints.new("ARMATURE")
+        con.name = con_name
+
+        def _drive_weight(target_item, expr: str) -> None:
+            drv = target_item.driver_add("weight").driver
+            drv.type = "SCRIPTED"
+            v = drv.variables.new()
+            v.name = "fh"
+            v.type = "SINGLE_PROP"
+            v.targets[0].id = rig_obj
+            v.targets[0].data_path = f'pose.bones["{ctrl_name}"]["follow_head"]'
+            drv.expression = expr
+
+        if r_name and h_name:
+            t_root = con.targets.new()
+            t_root.target = rig_obj
+            t_root.subtarget = r_name
+            t_root.weight = 0.0
+            t_head = con.targets.new()
+            t_head.target = rig_obj
+            t_head.subtarget = h_name
+            t_head.weight = 1.0
+            _drive_weight(t_root, "1.0-fh")
+            _drive_weight(t_head, "fh")
+        elif h_name:
+            t_head = con.targets.new()
+            t_head.target = rig_obj
+            t_head.subtarget = h_name
+            t_head.weight = 1.0
+            _drive_weight(t_head, "fh")
+        else:
+            t_root = con.targets.new()
+            t_root.target = rig_obj
+            t_root.subtarget = r_name
+            t_root.weight = 1.0
+
+    head_target_name = "DEF-spine.006" if "DEF-spine.006" in pbs else (head_bone.name if head_bone else "")
 
     if eye_l and eye_r:
         g_ctrl, g_frm, g_act = _COLOR_SCHEMES["gaze"]
@@ -1111,23 +1191,15 @@ def build_face_control_rig(
             ls_con.min_x = ls_con.min_y = ls_con.min_z = 0.5
             ls_con.max_x = ls_con.max_y = ls_con.max_z = 1.5
 
-            head_target_name = "DEF-spine.006" if "DEF-spine.006" in pbs else (head_bone.name if head_bone else "")
-            if head_target_name:
-                for old_c in [c for c in eyes_pb.constraints if c.name == "MMD_Eyes_Follow_Head"]:
-                    eyes_pb.constraints.remove(old_c)
-                ch_e = eyes_pb.constraints.new("CHILD_OF")
-                ch_e.name = "MMD_Eyes_Follow_Head"
-                ch_e.target = rig_obj
-                ch_e.subtarget = head_target_name
-                ch_e.inverse_matrix = rig_obj.data.bones[head_target_name].matrix_local.inverted()
-                d_inf = ch_e.driver_add("influence").driver
-                d_inf.type = "SCRIPTED"
-                v = d_inf.variables.new()
-                v.name = "fh"
-                v.type = "SINGLE_PROP"
-                v.targets[0].id = rig_obj
-                v.targets[0].data_path = 'pose.bones["CTRL_Eyes"]["follow_head"]'
-                d_inf.expression = "fh"
+            for old_c in [c for c in eyes_pb.constraints if c.name == "MMD_Eyes_Follow_Head"]:
+                eyes_pb.constraints.remove(old_c)
+            _wire_parent_switch(
+                "MCH-Eyes_Parent",
+                "CTRL_Eyes",
+                root_target_name,
+                head_target_name,
+                "MMD_Eyes_ParentSwitch",
+            )
 
         for sd, eb_name, ctrl_name in ((".L", "DEF-eye.L", "CTRL_Eye.L"), (".R", "DEF-eye.R", "CTRL_Eye.R")):
             epb = pbs.get(eb_name)
@@ -1224,21 +1296,15 @@ def build_face_control_rig(
         fb_pb.id_properties_ui("follow_head").update(
             min=0.0, max=1.0, description="Follow Head bone (1) or stay fixed in root space (0)"
         )
-        head_target_name = "DEF-spine.006" if "DEF-spine.006" in pbs else (head_bone.name if head_bone else "")
-        if head_target_name:
-            ch_c = fb_pb.constraints.new("CHILD_OF")
-            ch_c.name = "MMD_Follow_Head"
-            ch_c.target = rig_obj
-            ch_c.subtarget = head_target_name
-            ch_c.inverse_matrix = rig_obj.data.bones[head_target_name].matrix_local.inverted()
-            d_inf = ch_c.driver_add("influence").driver
-            d_inf.type = "SCRIPTED"
-            v = d_inf.variables.new()
-            v.name = "fh"
-            v.type = "SINGLE_PROP"
-            v.targets[0].id = rig_obj
-            v.targets[0].data_path = 'pose.bones["CTRL_FaceBoard_Root"]["follow_head"]'
-            d_inf.expression = "fh"
+        for old_c in [c for c in fb_pb.constraints if c.name == "MMD_Follow_Head"]:
+            fb_pb.constraints.remove(old_c)
+        _wire_parent_switch(
+            "MCH-FaceBoard_Parent",
+            "CTRL_FaceBoard_Root",
+            root_target_name,
+            head_target_name,
+            "MMD_FaceBoard_ParentSwitch",
+        )
 
     # Secondary Slider Knobs
     _pal_rgb = {
@@ -1291,6 +1357,16 @@ def build_face_control_rig(
         col_def_eyes = arm_data.collections.get(DEF_EYES_COL_NAME)
         if col_def_eyes is not None:
             col_def_eyes.is_visible = False
+
+        if mch_bones:
+            col_mch = arm_data.collections.get("MCH")
+            if col_mch is None:
+                col_mch = arm_data.collections.new("MCH")
+                col_mch.is_visible = False
+            for bn in mch_bones:
+                b = arm_data.bones.get(bn)
+                if b is not None:
+                    col_mch.assign(b)
 
     # --- Wire Shape Key Drivers ---
     inv_sld = f"{1.0 / max(1e-5, slider_len):.4f}"

@@ -966,6 +966,15 @@ def on_load_post_handler(_dummy=None) -> None:
     from .global_solver import register_global_solver_service
 
     register_global_solver_service()
+    try:
+        from .curve_store import enforce_all_curve_bounds
+
+        for o in bpy.data.objects:
+            if o.type == "ARMATURE" and hasattr(o, "xpbd_bone_physics"):
+                if o.xpbd_bone_physics.curve_node_tree is not None:
+                    enforce_all_curve_bounds(o)
+    except Exception:
+        pass
 
 
 @persistent

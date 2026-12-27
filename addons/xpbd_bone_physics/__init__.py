@@ -16,7 +16,7 @@ from .core.manager import (
     on_save_pre_handler,
 )
 from .operators import chain_select_operator, cloth_operators, grab_operator, operators
-from .ui import panels
+from .ui import panels, theme_ui
 from .viewport import edit_gizmos
 from .viewport.viewport_gizmo import ViewportGizmoDrawer
 
@@ -43,6 +43,7 @@ def _remove_handler_safe(handler_list, fn) -> None:
 
 
 def register() -> None:
+    theme_ui.register_ui_icons()
     for cls in _CLASSES:
         bpy.utils.register_class(cls)
 
@@ -92,3 +93,4 @@ def unregister() -> None:
             bpy.utils.unregister_class(cls)
         except Exception:
             pass
+    theme_ui.unregister_ui_icons()

@@ -4,15 +4,27 @@
 
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B%20%7C%205.3-orange?logo=blender&logoColor=white)](https://www.blender.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.1-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
+[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.2-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
 
 > [!NOTE]
-> 본 배포본은 초기 **베타(Beta)** 버전입니다 (`xpbd_bone_physics v1.4.0-beta.1` / `mmd_tools_lite v0.1.0-beta.1`). 버그 제보 및 피드백은 **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)** 에 남겨주세요!
+> 본 배포본은 초기 **베타(Beta)** 버전입니다 (`xpbd_bone_physics v1.4.0-beta.2` / `mmd_tools_lite v0.1.0-beta.2`). 버그 제보 및 피드백은 **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)** 에 남겨주세요!
 
 함께 연동되도록 설계된 두 개의 Blender 익스텐션입니다:
 
-- **`XPBD Bone Physics`** (`v1.4.0-beta.1`) — 머리카락, 치마, 리본, 넥타이, 액세서리 등을 위한 고성능 C++17 SIMD (`AVX-512` / `AVX2` / `SSE4.2` / `Scalar`) XPBD 본 물리 및 충돌 솔버입니다. 3D 기즈모, 인터랙티브 그랩, 키프레임 베이크를 지원합니다. **Windows x64 사전 빌드 DLL 포함.**
-- **`MMD Tools Lite`** (`v0.1.0-beta.1`) — 오프라인 일본어→영어 번역, 머티리얼 병합/아틀라스 최적화, Blender 5.3 Anime Lighting NPR 셰이더(4.2–5.2에서는 EEVEE Toon 자동 폴백), 자동 Rigify 및 페이스 컨트롤 리그 생성, 원클릭 XPBD 물리 셋업·최적화를 지원하는 경량 PMX/PMD 임포터입니다.
+- **`XPBD Bone Physics`** (`v1.4.0-beta.2`) — 머리카락, 치마, 리본, 넥타이, 액세서리 등을 위한 고성능 C++17 SIMD (`AVX-512` / `AVX2` / `SSE4.2` / `Scalar`) XPBD 본 물리 및 충돌 솔버입니다. 3D 기즈모, 인터랙티브 그랩, 키프레임 베이크를 지원합니다. **Windows x64 사전 빌드 DLL 포함.**
+- **`MMD Tools Lite`** (`v0.1.0-beta.2`) — 오프라인 일본어→영어 번역, 머티리얼 병합/아틀라스 최적화, Blender 5.3 Anime Lighting NPR 셰이더(4.2–5.2에서는 EEVEE Toon 자동 폴백), 자동 Rigify 및 페이스 컨트롤 리그 생성, 원클릭 XPBD 물리 셋업·최적화를 지원하는 경량 PMX/PMD 임포터입니다.
+
+---
+
+## Beta 2 주요 변경 사항
+
+- **XPBD Bone Physics `v1.4.0-beta.2`**
+  - `Pose Stiffness` (`0..1`) 매핑을 체감 선형화하여 `0.0–0.1` 구간의 급격한 변화를 제거하고 기존 프리셋 물리 거동을 보존했습니다.
+  - 커브 에디터(`Size`, `Mass`, `Stiffness` 프로파일)를 `[0.0, 1.0]` 범위로 고정하고 `AUTO_CLAMPED` 핸들을 적용해 커브가 창 밖으로 벗어나지 않도록 수정했습니다.
+  - Blender 테마에 자연스럽게 어우러지는 컬러 액센트와 카드·헤어라인 구분을 도입해 `Chain Groups & Shapes`, `Body & Scene Colliders`, `Solver`, `Bake` 및 내부 하위 메뉴를 명확히 구분했습니다.
+- **MMD Tools Lite `v0.1.0-beta.2`**
+  - Rigify `root` 본 회전·이동 시 `CTRL_Eyes` 및 `CTRL_FaceBoard_Root`가 이중 변환되던 문제를 무부모 `MCH` 본 + `ARMATURE` 컨스트레인트(`follow_head` 블렌딩)로 수정했습니다.
+  - `XPBD Bone Physics v1.4.0-beta.2`의 선형화된 `pose_stiffness` 스케일을 런타임에 자동 호환 변환하도록 지원했습니다.
 
 ---
 
@@ -29,8 +41,8 @@
 
 ```text
 ├── releases/                 # Blender에 바로 설치 가능한 ZIP 패키지
-│   ├── xpbd_bone_physics-1.4.0-beta.1-windows_x64.zip
-│   └── mmd_tools_lite-0.1.0-beta.1.zip
+│   ├── xpbd_bone_physics-1.4.0-beta.2-windows_x64.zip
+│   └── mmd_tools_lite-0.1.0-beta.2.zip
 ├── addons/                   # 애드온 원본 폴더 (Windows x64 DLL 포함)
 │   ├── xpbd_bone_physics/
 │   └── mmd_tools_lite/
@@ -45,8 +57,8 @@
 ## 설치 방법 (Blender 4.2+ / 5.x)
 
 1. **[GitHub Releases](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)** 페이지(또는 저장소의 [`releases/`](releases/) 폴더)에서 아래 두 ZIP 파일을 다운로드합니다:
-   - `xpbd_bone_physics-1.4.0-beta.1-windows_x64.zip`
-   - `mmd_tools_lite-0.1.0-beta.1.zip`
+   - `xpbd_bone_physics-1.4.0-beta.2-windows_x64.zip`
+   - `mmd_tools_lite-0.1.0-beta.2.zip`
 2. Blender에서 **`Edit > Preferences > Get Extensions`** 로 이동합니다.
 3. 우측 상단 **`⌄`** 메뉴에서 **`Install from Disk...`** 를 선택하거나, 각 `.zip` 파일을 Blender 창으로 드래그 앤 드롭합니다.
 4. XPBD 연동이 즉시 활성화되도록 **`XPBD Bone Physics`를 먼저 설치**한 뒤 **`MMD Tools Lite`** 를 설치하세요.

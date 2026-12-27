@@ -779,10 +779,10 @@ class XPBDBONE_PG_LayerName(PropertyGroup):
 
 class XPBDBONE_PG_Curve4(PropertyGroup):
     enabled: BoolProperty(name="Use Curve", default=False, update=_on_gt_curve_changed)
-    p0: FloatProperty(name="Root (0.0)", default=1.0, min=0.0, max=10.0, update=_on_gt_curve_changed)
-    p1: FloatProperty(name="Mid 1", default=1.0, min=0.0, max=10.0, update=_on_gt_curve_changed)
-    p2: FloatProperty(name="Mid 2", default=1.0, min=0.0, max=10.0, update=_on_gt_curve_changed)
-    p3: FloatProperty(name="Tip (1.0)", default=1.0, min=0.0, max=10.0, update=_on_gt_curve_changed)
+    p0: FloatProperty(name="Root (0.0)", default=1.0, min=0.0, max=1.0, update=_on_gt_curve_changed)
+    p1: FloatProperty(name="Mid 1", default=1.0, min=0.0, max=1.0, update=_on_gt_curve_changed)
+    p2: FloatProperty(name="Mid 2", default=1.0, min=0.0, max=1.0, update=_on_gt_curve_changed)
+    p3: FloatProperty(name="Tip (1.0)", default=1.0, min=0.0, max=1.0, update=_on_gt_curve_changed)
     t1: FloatProperty(name="t1", default=0.33, min=0.01, max=0.98, update=_on_gt_curve_changed)
     t2: FloatProperty(name="t2", default=0.67, min=0.02, max=0.99, update=_on_gt_curve_changed)
 
@@ -801,7 +801,7 @@ class XPBDBONE_PG_BoneOverride(PropertyGroup):
     mass: FloatProperty(name="Mass", default=0.5, min=0.001, max=50.0, update=_mark_topology_dirty)
 
     override_drive: BoolProperty(name="Override Drive", default=False, update=_mark_topology_dirty)
-    pose_stiffness: FloatProperty(name="Pose Stiffness", default=0.25, min=0.0, max=1.0, update=_mark_topology_dirty)
+    pose_stiffness: FloatProperty(name="Pose Stiffness", description="Linearized pose-return stiffness (0 = free physics, 1 = rigid pose lock)", default=0.5, min=0.0, max=1.0, subtype="FACTOR", update=_mark_topology_dirty)
 
     override_limits: BoolProperty(name="Override Limits", default=False, update=_mark_topology_dirty)
     joint_type: EnumProperty(name="Joint Type", items=JOINT_TYPE_ITEMS, default="SWING_TWIST", update=_mark_topology_dirty)
@@ -851,7 +851,7 @@ class XPBDBONE_PG_ChainConfig(PropertyGroup):
     capsule_length: FloatProperty(name="Cylinder Length", default=0.06, min=0.0, max=1.0, unit="LENGTH", precision=3, step=0.5, description="Manual capsule cylinder length (Manual Length mode)", update=_mark_topology_dirty)
     neighbor_link_anchor_mode: EnumProperty(name="Link Anchor", items=LINK_ANCHOR_MODE_ITEMS, default="AUTO_SIDE", description="Where neighbor cross-links attach on Box/RoundedBox bodies", update=_mark_topology_dirty)
 
-    pose_stiffness: FloatProperty(name="Pose Stiffness", description="How strongly bones spring back toward their rest or animated pose", default=0.2, min=0.0, max=1.0, subtype="FACTOR", update=_mark_topology_dirty)
+    pose_stiffness: FloatProperty(name="Pose Stiffness", description="Linearized pose-return stiffness (0 = free physics, 1 = rigid pose lock)", default=0.5, min=0.0, max=1.0, subtype="FACTOR", update=_mark_topology_dirty)
     pose_stiffness_curve: PointerProperty(type=XPBDBONE_PG_Curve4)
     positional_compliance: FloatProperty(name="Pos Compliance", default=0.0, min=0.0, max=0.1, precision=4, update=_mark_topology_dirty)
     angular_compliance: FloatProperty(name="Ang Compliance", default=0.0, min=0.0, max=0.1, precision=4, update=_mark_topology_dirty)
@@ -962,7 +962,7 @@ class XPBDBONE_PG_GroupTuner(PropertyGroup):
     radius_curve: PointerProperty(type=XPBDBONE_PG_Curve4)
     pose_stiffness_curve: PointerProperty(type=XPBDBONE_PG_Curve4)
 
-    pose_stiffness: FloatProperty(name="Pose Stiffness", description="How strongly bones spring back toward their rest or animated pose", default=0.2, min=0.0, max=1.0, subtype="FACTOR", update=_make_gt_updater("pose_stiffness"))
+    pose_stiffness: FloatProperty(name="Pose Stiffness", description="Linearized pose-return stiffness (0 = free physics, 1 = rigid pose lock)", default=0.5, min=0.0, max=1.0, subtype="FACTOR", update=_make_gt_updater("pose_stiffness"))
     positional_compliance: FloatProperty(name="Pos Compliance", default=0.0, min=0.0, max=0.1, precision=4, update=_make_gt_updater("positional_compliance"))
     angular_compliance: FloatProperty(name="Ang Compliance", default=0.0, min=0.0, max=0.1, precision=4, update=_make_gt_updater("angular_compliance"))
     joint_damping: FloatProperty(name="Joint Damping", description="Internal bending resistance that settles joint oscillation quickly", default=4.0, min=0.0, max=30.0, update=_make_gt_updater("joint_damping"))
@@ -1243,7 +1243,75 @@ _attach_layer_bits(XPBDBONE_PG_GroupTuner, target="group_tuner", include_mask=Tr
 _attach_layer_bits(XPBDBONE_PG_ClothMeshConfig, target="cloth", include_mask=True, include_layer=False)
 
 
+def _make_accent_color_get(key: str, fallback: tuple[float, float, float]):
+    def _get(_self):
+        try:
+            from .ui.theme_ui import get_accent_rgb
+
+            return get_accent_rgb(key)
+        except Exception:
+            return fallback
+
+    return _get
+
+
 class XPBDBONE_PG_SimulatorSettings(PropertyGroup):
+    # Read-only theme-harmonious UI accent bars (used as thin visual dividers)
+    ui_accent_chains: FloatVectorProperty(
+        name="Chain Groups & Shapes",
+        description="Section accent: Chain Groups & Shapes",
+        subtype="COLOR_GAMMA",
+        size=3,
+        min=0.0,
+        max=1.0,
+        get=_make_accent_color_get("chains", (0.36, 0.62, 0.84)),
+    )
+    ui_accent_chains_members: FloatVectorProperty(
+        name="Group Member Chains",
+        description="Section accent: Member Chains inside Active Group",
+        subtype="COLOR_GAMMA",
+        size=3,
+        min=0.0,
+        max=1.0,
+        get=_make_accent_color_get("chains_members", (0.32, 0.62, 0.66)),
+    )
+    ui_accent_colliders: FloatVectorProperty(
+        name="Body & Scene Colliders",
+        description="Section accent: Body & Scene Colliders",
+        subtype="COLOR_GAMMA",
+        size=3,
+        min=0.0,
+        max=1.0,
+        get=_make_accent_color_get("colliders", (0.84, 0.56, 0.30)),
+    )
+    ui_accent_cloth: FloatVectorProperty(
+        name="Cloth Meshes",
+        description="Section accent: Cloth Meshes",
+        subtype="COLOR_GAMMA",
+        size=3,
+        min=0.0,
+        max=1.0,
+        get=_make_accent_color_get("cloth", (0.40, 0.68, 0.48)),
+    )
+    ui_accent_solver: FloatVectorProperty(
+        name="Solver & Forces",
+        description="Section accent: Solver, Forces & Fast-Motion Lock",
+        subtype="COLOR_GAMMA",
+        size=3,
+        min=0.0,
+        max=1.0,
+        get=_make_accent_color_get("solver", (0.58, 0.48, 0.78)),
+    )
+    ui_accent_bake: FloatVectorProperty(
+        name="Keyframe Bake",
+        description="Section accent: Keyframe Bake",
+        subtype="COLOR_GAMMA",
+        size=3,
+        min=0.0,
+        max=1.0,
+        get=_make_accent_color_get("bake", (0.74, 0.64, 0.34)),
+    )
+
     is_setup: BoolProperty(name="Is Setup", default=False)
     enabled: BoolProperty(name="Physics Enabled", default=True, update=_sync_solver_settings)
     influence: FloatProperty(name="Influence", default=1.0, min=0.0, max=1.0, subtype="FACTOR")

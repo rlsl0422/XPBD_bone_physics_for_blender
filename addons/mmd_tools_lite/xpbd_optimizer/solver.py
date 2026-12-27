@@ -36,7 +36,7 @@ from .geometry import (
     v_scale,
     v_sub,
 )
-from .profiles import classify_group_category, get_profile, mirror_lr_name
+from .profiles import CurveSpec, classify_group_category, get_profile, mirror_lr_name
 
 
 _BODY_SHAPE_INT_TO_STR = {
@@ -103,6 +103,7 @@ def _resolve_xpbd_modules():
     props_mod = None
     mgr_mod = None
     auto_mod = None
+    math_mod = None
     for mod_name, mod in list(sys.modules.items()):
         if mod is None:
             continue
@@ -112,7 +113,43 @@ def _resolve_xpbd_modules():
             mgr_mod = mod
         elif mod_name == "xpbd_bone_physics.core.auto_setup" or mod_name.endswith(".xpbd_bone_physics.core.auto_setup"):
             auto_mod = mod
-    return props_mod, mgr_mod, auto_mod
+        elif mod_name == "xpbd_bone_physics.core.math_utils" or mod_name.endswith(".xpbd_bone_physics.core.math_utils"):
+            math_mod = mod
+    return props_mod, mgr_mod, auto_mod, math_mod
+
+
+def _map_legacy_stiffness_and_curve(legacy_base: float, spec: CurveSpec, math_mod) -> tuple[float, CurveSpec]:
+    """Adapt legacy exponential stiffness profile to linearized Beta 2 scale when present."""
+    if (
+        math_mod is None
+        or not hasattr(math_mod, "compliance_to_pose_stiffness")
+        or not hasattr(math_mod, "stiffness_to_compliance")
+    ):
+        return (float(legacy_base), spec)
+
+    def _map_one(s: float) -> float:
+        return float(math_mod.compliance_to_pose_stiffness(math_mod.stiffness_to_compliance(s)))
+
+    mapped_base = _map_one(legacy_base)
+    if not spec.enabled:
+        return (mapped_base, spec)
+
+    eff = [_map_one(legacy_base * p) for p in (spec.p0, spec.p1, spec.p2, spec.p3)]
+    new_base = max(mapped_base, max(eff))
+    if new_base <= 1e-6:
+        return (0.0, spec)
+    return (
+        new_base,
+        CurveSpec(
+            True,
+            clamp(eff[0] / new_base, 0.0, 1.0),
+            clamp(eff[1] / new_base, 0.0, 1.0),
+            clamp(eff[2] / new_base, 0.0, 1.0),
+            clamp(eff[3] / new_base, 0.0, 1.0),
+            spec.t1,
+            spec.t2,
+        ),
+    )
 
 
 def is_xpbd_available() -> bool:
@@ -628,7 +665,7 @@ def optimize_armature_physics(
     cfg = config if config is not None else OptimizerConfig()
     report = OptimizerReport()
 
-    props_mod, mgr_mod, auto_mod = _resolve_xpbd_modules()
+    props_mod, mgr_mod, auto_mod, math_mod = _resolve_xpbd_modules()
     if mgr_mod is None or not hasattr(mgr_mod, "SimulationManager"):
         raise RuntimeError("xpbd_bone_physics SimulationManager is not loaded.")
 
@@ -673,8 +710,11 @@ def optimize_armature_physics(
 
                 ch.body_mode = prof.body_mode
                 ch.mass = prof.mass
-                ch.pose_stiffness = prof.pose_stiffness
-                _apply_curve(ch.pose_stiffness_curve, prof.stiff_curve)
+                mapped_stiff, mapped_curve = _map_legacy_stiffness_and_curve(
+                    prof.pose_stiffness, prof.stiff_curve, math_mod
+                )
+                ch.pose_stiffness = mapped_stiff
+                _apply_curve(ch.pose_stiffness_curve, mapped_curve)
                 ch.linear_drag = prof.linear_drag
                 ch.angular_drag = prof.angular_drag
                 ch.joint_damping = prof.joint_damping

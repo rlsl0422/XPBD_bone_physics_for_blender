@@ -90,6 +90,37 @@ def stiffness_to_compliance(stiffness: float) -> float:
     return 0.5 * (10.0 ** (-4.5 * s))
 
 
+_POSE_STIFFNESS_SCALE: float = 0.40
+
+
+def pose_stiffness_to_compliance(stiffness: float) -> float:
+    """Perceptually linearized mapping from Pose Stiffness [0, 1] to angular XPBD compliance.
+
+    Uses the continuous rational/log-odds law:
+        alpha(s) = 0.40 * (1 - s)^2 / s
+    Approaches +inf smoothly as s -> 0 and 0 smoothly as s -> 1, removing the
+    0..0.1 jump and spreading usable stiffness linearly across 0..1.
+    """
+    s = max(0.0, min(1.0, float(stiffness)))
+    if s <= 0.0001:
+        return 1e9
+    if s >= 0.9999:
+        return 0.0
+    one_minus_s = 1.0 - s
+    return _POSE_STIFFNESS_SCALE * (one_minus_s * one_minus_s) / s
+
+
+def compliance_to_pose_stiffness(compliance: float) -> float:
+    """Exact closed-form inverse of pose_stiffness_to_compliance(s)."""
+    c = float(compliance)
+    if c >= 1e8:
+        return 0.0
+    if c <= 0.0:
+        return 1.0
+    r = c / _POSE_STIFFNESS_SCALE
+    return max(0.0, min(1.0, 0.5 * ((2.0 + r) - math.sqrt(r * (r + 4.0)))))
+
+
 def axis_mode_to_vec(axis_mode: str) -> Vector:
     """Convert bone_axis enum string to local unit Vector."""
     mapping = {

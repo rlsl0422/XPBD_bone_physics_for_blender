@@ -4,15 +4,27 @@
 
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B%20%7C%205.3-orange?logo=blender&logoColor=white)](https://www.blender.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.1-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
+[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.2-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
 
 > [!NOTE]
-> This is an early **Beta** release (`xpbd_bone_physics v1.4.0-beta.1` / `mmd_tools_lite v0.1.0-beta.1`). Bug reports and feedback are welcome on **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)**!
+> This is an early **Beta** release (`xpbd_bone_physics v1.4.0-beta.2` / `mmd_tools_lite v0.1.0-beta.2`). Bug reports and feedback are welcome on **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)**!
 
 Two companion Blender extensions designed to work seamlessly together:
 
-- **`XPBD Bone Physics`** (`v1.4.0-beta.1`) — High-performance C++17 SIMD (`AVX-512` / `AVX2` / `SSE4.2` / `Scalar`) XPBD bone physics & collision solver for hair, skirts, ribbons, ties, and accessories, with 3D gizmos, interactive soft grab, and keyframe baking. **Prebuilt Windows x64 DLL included.**
-- **`MMD Tools Lite`** (`v0.1.0-beta.1`) — Fast PMX/PMD importer with offline JP→EN translation, material merge/atlas optimization, Blender 5.3 Anime Lighting NPR shader (with EEVEE Toon fallback on 4.2–5.2), automated Rigify + Face Control Rig, and one-click XPBD Bone Physics setup & optimizer.
+- **`XPBD Bone Physics`** (`v1.4.0-beta.2`) — High-performance C++17 SIMD (`AVX-512` / `AVX2` / `SSE4.2` / `Scalar`) XPBD bone physics & collision solver for hair, skirts, ribbons, ties, and accessories, with 3D gizmos, interactive soft grab, and keyframe baking. **Prebuilt Windows x64 DLL included.**
+- **`MMD Tools Lite`** (`v0.1.0-beta.2`) — Fast PMX/PMD importer with offline JP→EN translation, material merge/atlas optimization, Blender 5.3 Anime Lighting NPR shader (with EEVEE Toon fallback on 4.2–5.2), automated Rigify + Face Control Rig, and one-click XPBD Bone Physics setup & optimizer.
+
+---
+
+## What's New in Beta 2
+
+- **XPBD Bone Physics `v1.4.0-beta.2`**
+  - Perceptually linearized `Pose Stiffness` (`0..1`) mapping eliminating the `0.0–0.1` jump while preserving preset behavior.
+  - Curve Editor (`Size`, `Mass`, `Stiffness` profiles) clamped strictly to `[0.0, 1.0]` with `AUTO_CLAMPED` handles so curves never escape the curve window.
+  - Theme-harmonious color accents, headers, and nested sub-menu card separation between `Chain Groups & Shapes`, `Body & Scene Colliders`, `Solver`, and `Bake`.
+- **MMD Tools Lite `v0.1.0-beta.2`**
+  - Fixed Rigify `root` double-rotation/translation on `CTRL_Eyes` and `CTRL_FaceBoard_Root` via unparented `MCH` parent-switch bones (`ARMATURE` constraint) with clean `follow_head` blending.
+  - Added automatic runtime compatibility for `XPBD Bone Physics v1.4.0-beta.2`'s linearized `pose_stiffness` scale.
 
 ---
 
@@ -29,8 +41,8 @@ Two companion Blender extensions designed to work seamlessly together:
 
 ```text
 ├── releases/                 # Ready-to-install Blender extension ZIP packages
-│   ├── xpbd_bone_physics-1.4.0-beta.1-windows_x64.zip
-│   └── mmd_tools_lite-0.1.0-beta.1.zip
+│   ├── xpbd_bone_physics-1.4.0-beta.2-windows_x64.zip
+│   └── mmd_tools_lite-0.1.0-beta.2.zip
 ├── addons/                   # Unpacked add-on sources (Windows x64 DLL included)
 │   ├── xpbd_bone_physics/
 │   └── mmd_tools_lite/
@@ -45,8 +57,8 @@ Two companion Blender extensions designed to work seamlessly together:
 ## Installation (Blender 4.2+ / 5.x)
 
 1. Download both ZIP files from **[GitHub Releases](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)** (or [`releases/`](releases/) in this repo):
-   - `xpbd_bone_physics-1.4.0-beta.1-windows_x64.zip`
-   - `mmd_tools_lite-0.1.0-beta.1.zip`
+   - `xpbd_bone_physics-1.4.0-beta.2-windows_x64.zip`
+   - `mmd_tools_lite-0.1.0-beta.2.zip`
 2. In Blender, go to **`Edit > Preferences > Get Extensions`**.
 3. Click the **`⌄`** dropdown menu in the top-right corner and choose **`Install from Disk...`** (or simply drag and drop each `.zip` file into the Blender window).
 4. Install **`XPBD Bone Physics` first**, then **`MMD Tools Lite`**, so the XPBD bridge activates immediately.

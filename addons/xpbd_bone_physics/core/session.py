@@ -22,6 +22,7 @@ from .math_utils import (
     make_hinge_frame,
     normalize_safe,
     quat_from_to,
+    pose_stiffness_to_compliance,
     sample_curve4,
     stiffness_to_compliance,
     xpbd_quat_to_bl,
@@ -1070,12 +1071,12 @@ class ArmatureSimSession:
                         default=1.0,
                     ),
                     0.0,
-                    2.0,
+                    1.0,
                 )
                 stiff = clamp(stiff * stiff_mul, 0.0, 1.0)
             if ov is not None and ov.override_drive:
                 stiff = float(ov.pose_stiffness)
-            drive_comp = stiffness_to_compliance(stiff)
+            drive_comp = pose_stiffness_to_compliance(stiff)
 
             if mb.parent_body_idx >= 0:
                 parent_item = pending[mb.parent_body_idx]

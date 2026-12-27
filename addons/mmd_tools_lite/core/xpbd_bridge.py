@@ -23,6 +23,7 @@ def _resolve_xpbd_modules():
     presets_mod = None
     auto_mod = None
     mgr_mod = None
+    math_mod = None
     for mod_name, mod in list(sys.modules.items()):
         if mod is None:
             continue
@@ -34,7 +35,9 @@ def _resolve_xpbd_modules():
             auto_mod = mod
         elif mod_name == "xpbd_bone_physics.core.manager" or mod_name.endswith(".xpbd_bone_physics.core.manager"):
             mgr_mod = mod
-    return props_mod, presets_mod, auto_mod, mgr_mod
+        elif mod_name == "xpbd_bone_physics.core.math_utils" or mod_name.endswith(".xpbd_bone_physics.core.math_utils"):
+            math_mod = mod
+    return props_mod, presets_mod, auto_mod, mgr_mod, math_mod
 
 
 def is_xpbd_available() -> bool:
@@ -692,7 +695,7 @@ def apply_physics_to_xpbd(
     rigids: list[dict[str, Any]] = phys_dict.get("rigids", [])
     joints: list[dict[str, Any]] = phys_dict.get("joints", [])
 
-    props_mod, presets_mod, _auto_mod, mgr_mod = _resolve_xpbd_modules()
+    props_mod, presets_mod, _auto_mod, mgr_mod, math_mod = _resolve_xpbd_modules()
     sim_pg = arm_obj.xpbd_bone_physics
     arm_data = arm_obj.data
     bones = arm_data.bones
@@ -1047,7 +1050,19 @@ def apply_physics_to_xpbd(
 
             if has_mode2 or spr_mag > 12.0:
                 ch.body_mode = "DRIVEN"
-                ch.pose_stiffness = _clamp(0.25 + min(0.55, spr_mag / 150.0), 0.15, 0.85)
+                legacy_stiff = _clamp(0.25 + min(0.55, spr_mag / 150.0), 0.15, 0.85)
+                if (
+                    math_mod is not None
+                    and hasattr(math_mod, "compliance_to_pose_stiffness")
+                    and hasattr(math_mod, "stiffness_to_compliance")
+                ):
+                    ch.pose_stiffness = _clamp(
+                        float(math_mod.compliance_to_pose_stiffness(math_mod.stiffness_to_compliance(legacy_stiff))),
+                        0.0,
+                        1.0,
+                    )
+                else:
+                    ch.pose_stiffness = legacy_stiff
 
             # Do NOT create per-bone collision size/mass overrides (causes XPBD jitter)
             chain_count += 1

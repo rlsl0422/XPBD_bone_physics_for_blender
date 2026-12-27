@@ -11,6 +11,14 @@ from ..core.manager import SimulationManager
 from ..core.xpbd_bridge import XpbdSolver
 from ..operators.operators import collect_batch_chain_indices, find_linked_armature
 from ..properties import NUM_COLLISION_LAYERS, get_layer_label, is_experimental_cloth_enabled
+from .theme_ui import (
+    draw_accent_bar,
+    draw_divider,
+    draw_panel_header_badge,
+    draw_sub_card_header,
+    draw_sub_panel,
+    get_accent_icon_id,
+)
 
 
 _DISPLAY_STYLE_ICONS = {
@@ -57,17 +65,32 @@ def _draw_layer_bit_grid(layout, sim_pg, target_pg, prop_prefix: str, header_tex
             r.prop(target_pg, f"{prop_prefix}{idx}", text=get_layer_label(sim_pg, idx, short=True), toggle=True)
 
 
-def _draw_layer_names_panel(layout, sim_pg, target_pg, panel_id: str, show_mask: bool = True) -> None:
+def _draw_layer_names_panel(
+    layout,
+    sim_pg,
+    target_pg,
+    panel_id: str,
+    show_mask: bool = True,
+    accent_key: str = "sub_layers_cool",
+    boxed: bool = True,
+) -> None:
     """Collapsible sub-panel for editing custom layer 1-8 labels and raw 32-bit bitmasks."""
-    lhdr, lbody = layout.panel(panel_id, default_closed=True)
-    lhdr.label(text="Layer Names & Bitmask", icon="PREFERENCES")
+    _card, lbody = draw_sub_panel(
+        layout,
+        panel_id,
+        "Layer Names & Bitmask",
+        accent_key,
+        fallback_icon="PREFERENCES",
+        default_closed=True,
+        boxed=boxed,
+    )
     if lbody is not None:
         bcol = lbody.column(align=True)
         _apply_split(bcol)
         bcol.prop(target_pg, "collision_layer", text="Layer Bitmask")
         if show_mask:
             bcol.prop(target_pg, "collision_mask", text="Mask Bitmask")
-        lbody.separator()
+        draw_divider(lbody, factor=0.5)
         if len(sim_pg.layer_names) >= NUM_COLLISION_LAYERS:
             nhdr = lbody.row(align=True)
             nhdr.label(text="Layer Labels (1-8):")
@@ -105,7 +128,7 @@ def _draw_visual_curve_editor(layout, arm, group_name: str, curve_pg, curve_attr
         box.template_curve_mapping(node, "mapping", type="NONE")
         cap = box.row()
         cap.enabled = False
-        cap.label(text="X: Root (0.0) -> Tip (1.0) · Y: Multiplier", icon="FCURVE")
+        cap.label(text="X: Root (0) -> Tip (1) · Y: 0.0–1.0 (Max 1.0)", icon="FCURVE")
     else:
         box.operator("xpbdbone.init_curve_editor", text="Initialize Visual Curve Editor", icon="FCURVE")
 
@@ -543,7 +566,7 @@ def _draw_group_tab_shape(box, arm, sim_pg, gt, gname: str) -> None:
 
     if gt.shape_type == "CAPSULE":
         cap_box = box.box()
-        cap_box.label(text="Capsule Bone Fit:", icon="MESH_CAPSULE")
+        draw_sub_card_header(cap_box, "Capsule Bone Fit", "sub_shape_fit", fallback_icon="MESH_CAPSULE")
         crow = cap_box.row(align=True)
         crow.prop(gt, "capsule_fit_mode", expand=True)
         ccol = cap_box.column(align=True)
@@ -554,8 +577,14 @@ def _draw_group_tab_shape(box, arm, sim_pg, gt, gname: str) -> None:
             ccol.prop(gt, "capsule_length")
 
     if gt.shape_type in ("BOX", "ROUNDED_BOX"):
-        ohdr, obody = box.panel("xpbd_shape_orient", default_closed=True)
-        ohdr.label(text="Orientation & Offset", icon="ORIENTATION_LOCAL")
+        _oc, obody = draw_sub_panel(
+            box,
+            "xpbd_shape_orient",
+            "Orientation & Offset",
+            "sub_orient",
+            fallback_icon="ORIENTATION_LOCAL",
+            default_closed=True,
+        )
         if obody is not None:
             ocol = obody.column(align=True)
             _apply_split(ocol)
@@ -565,8 +594,15 @@ def _draw_group_tab_shape(box, arm, sim_pg, gt, gname: str) -> None:
             hint.enabled = False
             hint.label(text="X: Width · Y: Bone Axis · Z: Outward Normal", icon="INFO")
 
-    chdr, cbody = box.panel("xpbd_shape_size_curve", default_closed=True)
-    chdr.prop(gt.radius_curve, "enabled", text="Size Profile (Root -> Tip)")
+    _cc, cbody = draw_sub_panel(
+        box,
+        "xpbd_shape_size_curve",
+        "Size Profile (Root -> Tip)",
+        "sub_curve",
+        fallback_icon="FCURVE",
+        default_closed=True,
+        header_prop=(gt.radius_curve, "enabled", "Size Profile (Root -> Tip)"),
+    )
     if cbody is not None:
         _draw_visual_curve_editor(cbody, arm, gname, gt.radius_curve, "radius_curve", "Enable Size Curve")
 
@@ -584,8 +620,14 @@ def _draw_group_tab_physics(box, arm, gt, gname: str) -> None:
     core.prop(gt, "gravity_scale")
     core.prop(gt, "wind_scale")
 
-    chdr, cbody = box.panel("xpbd_motion_cloth_hair", default_closed=True)
-    chdr.label(text="Cloth & Hair Dynamics", icon="MOD_CLOTH")
+    _ch, cbody = draw_sub_panel(
+        box,
+        "xpbd_motion_cloth_hair",
+        "Cloth & Hair Dynamics",
+        "sub_cloth_hair",
+        fallback_icon="MOD_CLOTH",
+        default_closed=True,
+    )
     if cbody is not None:
         ccol = cbody.column(align=True)
         _apply_split(ccol)
@@ -593,17 +635,28 @@ def _draw_group_tab_physics(box, arm, gt, gname: str) -> None:
         ccol.prop(gt, "aero_drag", text="Air Cushion")
         ccol.prop(gt, "aero_lift", text="Flutter / Lift")
         ccol.prop(gt, "wind_phase_spread", text="Wind Spread")
-        ccol.separator()
-        ccol.label(text="Cloth & Folding", icon="MOD_CLOTH")
-        ccol.prop(gt, "bend_stiffness", text="Vertical Bend", slider=True)
-        ccol.prop(gt, "cloth_ring_bend_stiffness", text="Ring Pleat Bend", slider=True)
-        ccol.prop(gt, "cloth_compress_softness", text="Fold Softness", slider=True)
-        ccol.separator()
-        ccol.label(text="Hair Clumping", icon="FORCE_HARMONIC")
-        ccol.prop(gt, "hair_clump_cohesion", text="Strand Cohesion", slider=True)
+        draw_divider(cbody, factor=0.5)
+        fcol = cbody.column(align=True)
+        _apply_split(fcol)
+        fcol.label(text="Cloth & Folding", icon="MOD_CLOTH")
+        fcol.prop(gt, "bend_stiffness", text="Vertical Bend", slider=True)
+        fcol.prop(gt, "cloth_ring_bend_stiffness", text="Ring Pleat Bend", slider=True)
+        fcol.prop(gt, "cloth_compress_softness", text="Fold Softness", slider=True)
+        draw_divider(cbody, factor=0.5)
+        hcol = cbody.column(align=True)
+        _apply_split(hcol)
+        hcol.label(text="Hair Clumping", icon="FORCE_HARMONIC")
+        hcol.prop(gt, "hair_clump_cohesion", text="Strand Cohesion", slider=True)
 
-    thdr, tbody = box.panel("xpbd_motion_tether", default_closed=True)
-    thdr.prop(gt, "enable_tether", text="Anti-Stretch Tether")
+    _th, tbody = draw_sub_panel(
+        box,
+        "xpbd_motion_tether",
+        "Anti-Stretch Tether",
+        "sub_tether",
+        fallback_icon="LINKED",
+        default_closed=True,
+        header_prop=(gt, "enable_tether", "Anti-Stretch Tether"),
+    )
     if tbody is not None:
         tcol = tbody.column(align=True)
         tcol.enabled = gt.enable_tether
@@ -611,10 +664,17 @@ def _draw_group_tab_physics(box, arm, gt, gname: str) -> None:
         tcol.prop(gt, "tether_max_stretch", text="Max Stretch")
         tcol.prop(gt, "tether_compliance", text="Compliance")
 
-    mhdr, mbody = box.panel("xpbd_motion_curves", default_closed=True)
-    mhdr.label(text="Mass & Stiffness Curves", icon="FCURVE")
+    _mc, mbody = draw_sub_panel(
+        box,
+        "xpbd_motion_curves",
+        "Mass & Stiffness Curves",
+        "sub_curve",
+        fallback_icon="FCURVE",
+        default_closed=True,
+    )
     if mbody is not None:
         _draw_visual_curve_editor(mbody, arm, gname, gt.mass_curve, "mass_curve", "Mass Profile")
+        draw_divider(mbody, factor=0.5)
         _draw_visual_curve_editor(mbody, arm, gname, gt.pose_stiffness_curve, "pose_stiffness_curve", "Stiffness Profile")
 
 
@@ -638,7 +698,13 @@ def _draw_group_tab_limits(box, arm, sim_pg, gt, gname: str) -> None:
 
     n_links = _count_group_links(arm, sim_pg, gname)
     lk_box = box.box()
-    lk_box.label(text=f"Cloth Cross-Links ({n_links} in group)", icon="MESH_CIRCLE")
+    draw_sub_card_header(
+        lk_box,
+        "Cloth Cross-Links",
+        "sub_links",
+        fallback_icon="MESH_CIRCLE",
+        right_text=f"{n_links} in group",
+    )
     lk_box.label(text="Seam Anchor:")
     arow = lk_box.row(align=True)
     arow.prop(gt, "neighbor_link_anchor_mode", expand=True)
@@ -649,8 +715,14 @@ def _draw_group_tab_limits(box, arm, sim_pg, gt, gname: str) -> None:
     clr_sub.enabled = n_links > 0
     clr_sub.operator("xpbdbone.clear_group_links", text="Clear", icon="X")
 
-    whdr, wbody = box.panel("xpbd_joints_writeback", default_closed=True)
-    whdr.label(text="Writeback & Body Mode", icon="TOOL_SETTINGS")
+    _wc, wbody = draw_sub_panel(
+        box,
+        "xpbd_joints_writeback",
+        "Writeback & Body Mode",
+        "sub_writeback",
+        fallback_icon="TOOL_SETTINGS",
+        default_closed=True,
+    )
     if wbody is not None:
         wcol = wbody.column(align=True)
         _apply_split(wcol)
@@ -664,10 +736,12 @@ def _draw_group_tab_collision(box, sim_pg, gt) -> None:
     _apply_split(ccol)
     ccol.prop(gt, "enable_self_collision", text="Self Collision")
 
+    draw_divider(box, factor=0.5)
     _draw_layer_bit_grid(box, sim_pg, gt, "layer_bit_", "My Layer(s):")
     _draw_layer_bit_grid(box, sim_pg, gt, "mask_bit_", "Collides With:", show_all_none=True)
-    _draw_layer_names_panel(box, sim_pg, gt, "xpbd_gt_layer_names", show_mask=True)
+    _draw_layer_names_panel(box, sim_pg, gt, "xpbd_gt_layer_names", show_mask=True, accent_key="sub_layers_cool", boxed=True)
 
+    draw_divider(box, factor=0.5)
     fcol = box.column(align=True)
     _apply_split(fcol)
     fcol.prop(gt, "friction", text="Friction")
@@ -687,6 +761,9 @@ class XPBDBONE_PT_chains(Panel):
         arm = context.active_object
         return arm is not None and arm.type == "ARMATURE"
 
+    def draw_header(self, context):
+        draw_panel_header_badge(self.layout, "chains", fallback_icon="STRIP_COLOR_05")
+
     def draw(self, context):
         layout = self.layout
         arm = context.active_object
@@ -697,6 +774,8 @@ class XPBDBONE_PT_chains(Panel):
         batch_idxs, checked_n, pose_n = collect_batch_chain_indices(
             context, arm, include_pose=True, fallback_active=False, sess=sess
         )
+
+        draw_accent_bar(layout, sim_pg, "ui_accent_chains", scale_y=0.25)
 
         # Master Section: Chain Groups Overview & Creation
         hdr_top = layout.row(align=True)
@@ -747,10 +826,14 @@ class XPBDBONE_PT_chains(Panel):
         # Unified Active Group Workspace Card
         gt = sim_pg.group_tuner
         box = layout.box()
+        draw_accent_bar(box, sim_pg, "ui_accent_chains", scale_y=0.22)
 
         hdr = box.row(align=True)
+        g_pill = get_accent_icon_id("chains", kind="bar")
+        if g_pill:
+            hdr.label(text="", icon_value=g_pill)
         hdr.prop(gt, "enabled", text="")
-        hdr.label(text=f"Group: {gname}", icon="GROUP_BONE")
+        hdr.label(text=f"GROUP · {gname}", icon="GROUP_BONE")
         hdr.menu("XPBDBONE_MT_group_presets", text="Preset...", icon="PRESET")
 
         g_chain_count = 0
@@ -771,6 +854,8 @@ class XPBDBONE_PT_chains(Panel):
         sub_info.enabled = False
         sub_info.label(text=f"{g_chain_count} chains · {g_bone_count} bones · {sh_tag}{link_txt}")
 
+        draw_divider(box, factor=0.4)
+
         # Shared Group Properties (immediately accessible above member chains)
         tab_row = box.row(align=True)
         tab_row.scale_y = 1.1
@@ -786,10 +871,18 @@ class XPBDBONE_PT_chains(Panel):
         else:
             _draw_group_tab_collision(box, sim_pg, gt)
 
-        # Member Chains Inside This Group (Collapsible, Closed by Default)
-        box.separator()
-        mhdr, mbody = box.panel("xpbd_group_members", default_closed=True)
-        mhdr.label(text=f"Chains in '{gname}' ({g_chain_count})", icon="BONE_DATA")
+        # Member Chains Inside This Group (Sibling Level-1 Card, Closed by Default)
+        _mc, mbody = draw_sub_panel(
+            layout,
+            "xpbd_group_members",
+            f"Chains in '{gname}' ({g_chain_count})",
+            "chains_members",
+            fallback_icon="BONE_DATA",
+            default_closed=True,
+            boxed=True,
+            sim_pg=sim_pg,
+            accent_prop="ui_accent_chains_members",
+        )
         if mbody is not None:
             if arm.mode == "EDIT" and getattr(arm.data, "edit_bones", None):
                 sel_count = len([eb for eb in arm.data.edit_bones if getattr(eb, "select", False)])
@@ -870,10 +963,14 @@ class XPBDBONE_PT_chains(Panel):
                 op_bm.mode = "EXISTING"
 
                 active_ch = sim_pg.chains[sim_pg.active_chain_index] if 0 <= sim_pg.active_chain_index < len(sim_pg.chains) else None
-                dhdr, dbody = mbody.panel("xpbd_chain_details", default_closed=True)
-                dhdr.label(
-                    text=f"Chain Details: {active_ch.chain_name}" if active_ch is not None else "Chain Details & Overrides",
-                    icon="TOOL_SETTINGS",
+                _dc, dbody = draw_sub_panel(
+                    mbody,
+                    "xpbd_chain_details",
+                    f"Chain Details: {active_ch.chain_name}" if active_ch is not None else "Chain Details & Overrides",
+                    "sub_chain_details",
+                    fallback_icon="TOOL_SETTINGS",
+                    default_closed=True,
+                    boxed=True,
                 )
                 if dbody is not None and active_ch is not None:
                     dbody.prop(sim_pg, "show_individual_chains", text="Highlight Active Chain in 3D", toggle=True)
@@ -894,6 +991,7 @@ class XPBDBONE_PT_chains(Panel):
                     icol.prop(active_ch, "extend_end_bone")
                     icol.prop(active_ch, "end_bone_length")
 
+                    draw_divider(dbody, factor=0.5)
                     dbody.label(text="Per-Bone Overrides:", icon="BONE_DATA")
                     rov = dbody.row()
                     rov.template_list(
@@ -961,11 +1059,16 @@ class XPBDBONE_PT_cloth(Panel):
         owner, sim_pg, _is_standalone = _resolve_ui_sim_object(context)
         return owner is not None and sim_pg is not None and sim_pg.is_setup
 
+    def draw_header(self, context):
+        draw_panel_header_badge(self.layout, "cloth", fallback_icon="STRIP_COLOR_04")
+
     def draw(self, context):
         layout = self.layout
         owner, sim_pg, is_standalone = _resolve_ui_sim_object(context)
         if owner is None:
             return
+
+        draw_accent_bar(layout, sim_pg, "ui_accent_cloth", scale_y=0.22)
 
         if not is_standalone:
             row_l = layout.row()
@@ -1124,6 +1227,9 @@ class XPBDBONE_PT_colliders(Panel):
         owner, _pg, _is_st = _resolve_ui_sim_object(context)
         return owner is not None
 
+    def draw_header(self, context):
+        draw_panel_header_badge(self.layout, "colliders", fallback_icon="STRIP_COLOR_02")
+
     def draw(self, context):
         layout = self.layout
         arm, sim_pg, is_standalone = _resolve_ui_sim_object(context)
@@ -1131,6 +1237,8 @@ class XPBDBONE_PT_colliders(Panel):
             return
         ui_pg = getattr(context.scene, "xpbd_bone_physics_ui", None)
         pick_active = bool(getattr(ui_pg, "is_pick_collider_active", False))
+
+        draw_accent_bar(layout, sim_pg, "ui_accent_colliders", scale_y=0.25)
 
         # Quick Creation Bar
         qbox = layout.box()
@@ -1169,30 +1277,36 @@ class XPBDBONE_PT_colliders(Panel):
         if 0 <= sim_pg.active_collider_index < len(sim_pg.colliders):
             col = sim_pg.colliders[sim_pg.active_collider_index]
             box = layout.box()
+            draw_accent_bar(box, sim_pg, "ui_accent_colliders", scale_y=0.22)
 
             r_top = box.row(align=True)
+            c_pill = get_accent_icon_id("colliders", kind="bar")
+            if c_pill:
+                r_top.label(text="", icon_value=c_pill)
             r_top.prop(col, "enabled", text="")
+            r_top.label(text="COLLIDER")
             r_top.prop(col, "name", text="")
 
-            # Dedicated Full-Width 3D Handle Bar
-            box.separator()
-            box.label(text="3D Viewport Handles:", icon="GIZMO")
-            erow = box.row(align=True)
+            # Dedicated Full-Width 3D Handle Bar Card
+            hbox = box.box()
+            draw_sub_card_header(hbox, "3D Viewport Handles", "sub_col_handles", fallback_icon="GIZMO")
+            erow = hbox.row(align=True)
             erow.scale_y = 1.08
             erow.prop(sim_pg, "collider_edit_mode", expand=True)
             hint = _EDIT_MODE_HINTS.get(sim_pg.collider_edit_mode)
             if hint:
-                hrow = box.row()
+                hrow = hbox.row()
                 hrow.enabled = False
                 hrow.label(text=hint, icon="INFO")
 
-            # Shape & Size Section
-            box.separator()
-            box.label(text="Shape & Dimensions:")
-            srow = box.row(align=True)
+            # Shape & Size Card
+            sh_icon = _SHAPE_BADGES.get(col.shape_type, ("MESH_CAPSULE", ""))[0]
+            shbox = box.box()
+            draw_sub_card_header(shbox, "Shape & Dimensions", "sub_col_shape", fallback_icon=sh_icon)
+            srow = shbox.row(align=True)
             srow.prop(col, "shape_type", expand=True)
 
-            sc = box.column(align=True)
+            sc = shbox.column(align=True)
             _apply_split(sc)
             if col.shape_type == "SPHERE":
                 sc.prop(col, "radius", text="Radius")
@@ -1206,10 +1320,10 @@ class XPBDBONE_PT_colliders(Panel):
                 if col.shape_type == "ROUNDED_BOX":
                     sc.prop(col, "corner_radius", text="Corner Bevel")
             else:
-                box.label(text="Infinite plane along local +Y normal", icon="INFO")
+                shbox.label(text="Infinite plane along local +Y normal", icon="INFO")
 
             if col.shape_type != "PLANE":
-                qsc = box.row(align=True)
+                qsc = shbox.row(align=True)
                 op_dn = qsc.operator("xpbdbone.scale_collider_step", text="-10%")
                 op_dn.factor = 0.9
                 op_up = qsc.operator("xpbdbone.scale_collider_step", text="+10%")
@@ -1218,8 +1332,15 @@ class XPBDBONE_PT_colliders(Panel):
                     qsc.operator("xpbdbone.fit_collider_to_bone", text="Fit Bone", icon="MOD_LENGTH")
 
             # Collapsible Attachment & Offset
-            ahdr, abody = box.panel("xpbd_col_attach", default_closed=False)
-            ahdr.label(text="Attachment & Offset", icon="BONE_DATA")
+            _ac, abody = draw_sub_panel(
+                box,
+                "xpbd_col_attach",
+                "Attachment & Offset",
+                "sub_col_attach",
+                fallback_icon="BONE_DATA",
+                default_closed=False,
+                boxed=True,
+            )
             if abody is not None:
                 if not is_standalone:
                     arow = abody.row(align=True)
@@ -1246,11 +1367,28 @@ class XPBDBONE_PT_colliders(Panel):
                 abody.operator("xpbdbone.reset_collider_offset", text="Reset Offset", icon="LOOP_BACK")
 
             # Collapsible Layer & Surface Properties
-            shdr, sbody = box.panel("xpbd_col_surface", default_closed=True)
-            shdr.label(text="Layer & Surface", icon="SHADING_WIRE")
+            _sc, sbody = draw_sub_panel(
+                box,
+                "xpbd_col_surface",
+                "Layer & Surface",
+                "sub_col_surface",
+                fallback_icon="SHADING_WIRE",
+                default_closed=True,
+                boxed=True,
+            )
             if sbody is not None:
                 _draw_layer_bit_grid(sbody, sim_pg, col, "layer_bit_", "Layer(s):")
-                _draw_layer_names_panel(sbody, sim_pg, col, "xpbd_col_layer_names", show_mask=False)
+                draw_divider(sbody, factor=0.45)
+                _draw_layer_names_panel(
+                    sbody,
+                    sim_pg,
+                    col,
+                    "xpbd_col_layer_names",
+                    show_mask=False,
+                    accent_key="sub_layers_warm",
+                    boxed=False,
+                )
+                draw_divider(sbody, factor=0.45)
                 mcol = sbody.column(align=True)
                 _apply_split(mcol)
                 mcol.prop(col, "friction", text="Friction")
@@ -1272,14 +1410,26 @@ class XPBDBONE_PT_solver(Panel):
         owner, _pg, _is_st = _resolve_ui_sim_object(context)
         return owner is not None
 
+    def draw_header(self, context):
+        draw_panel_header_badge(self.layout, "solver", fallback_icon="STRIP_COLOR_06")
+
     def draw(self, context):
         layout = self.layout
         arm, sim_pg, is_standalone = _resolve_ui_sim_object(context)
         if arm is None:
             return
 
-        shdr, sbody = layout.panel("xpbd_solver_quality", default_closed=False)
-        shdr.label(text="Solver Quality & SIMD", icon="MOD_PHYSICS")
+        draw_accent_bar(layout, sim_pg, "ui_accent_solver", scale_y=0.22)
+
+        _sc, sbody = draw_sub_panel(
+            layout,
+            "xpbd_solver_quality",
+            "Solver Quality & SIMD",
+            "sub_solver_quality",
+            fallback_icon="MOD_PHYSICS",
+            default_closed=False,
+            boxed=True,
+        )
         if sbody is not None:
             scol = sbody.column(align=True)
             _apply_split(scol)
@@ -1302,8 +1452,15 @@ class XPBDBONE_PT_solver(Panel):
             sbody.operator("xpbdbone.rebuild_sim", icon="MOD_BUILD")
 
         if is_experimental_cloth_enabled(context):
-            ghdr, gbody = layout.panel("xpbd_solver_global_world", default_closed=True)
-            ghdr.label(text="Global Multi-Domain Solver", icon="WORLD")
+            _gc, gbody = draw_sub_panel(
+                layout,
+                "xpbd_solver_global_world",
+                "Global Multi-Domain Solver",
+                "sub_solver_global",
+                fallback_icon="WORLD",
+                default_closed=True,
+                boxed=True,
+            )
             if gbody is not None:
                 gcol = gbody.column(align=True)
                 _apply_split(gcol)
@@ -1328,8 +1485,15 @@ class XPBDBONE_PT_solver(Panel):
                 except Exception:
                     pass
 
-        fhdr, fbody = layout.panel("xpbd_solver_forces", default_closed=True)
-        fhdr.label(text="Gravity, Wind & Speed Limits", icon="FORCE_FORCE")
+        _fc, fbody = draw_sub_panel(
+            layout,
+            "xpbd_solver_forces",
+            "Gravity, Wind & Speed Limits",
+            "sub_solver_forces",
+            fallback_icon="FORCE_FORCE",
+            default_closed=True,
+            boxed=True,
+        )
         if fbody is not None:
             fcol = fbody.column(align=True)
             _apply_split(fcol)
@@ -1346,8 +1510,16 @@ class XPBDBONE_PT_solver(Panel):
                 fcol.prop(sim_pg, "max_angular_velocity", text="Max Ang Vel")
 
         if not is_standalone:
-            lhdr, lbody = layout.panel("xpbd_solver_fastlock", default_closed=True)
-            lhdr.prop(sim_pg, "enable_fast_motion_lock", text="Fast-Motion Lock & Teleport")
+            _lc, lbody = draw_sub_panel(
+                layout,
+                "xpbd_solver_fastlock",
+                "Fast-Motion Lock & Teleport",
+                "sub_solver_fastlock",
+                fallback_icon="LOCKED",
+                default_closed=True,
+                header_prop=(sim_pg, "enable_fast_motion_lock", "Fast-Motion Lock & Teleport"),
+                boxed=True,
+            )
             if lbody is not None:
                 lcol = lbody.column(align=True)
                 _apply_split(lcol)
@@ -1376,9 +1548,13 @@ class XPBDBONE_PT_bake(Panel):
         owner, sim_pg, _is_st = _resolve_ui_sim_object(context)
         return owner is not None and sim_pg is not None and sim_pg.is_setup
 
+    def draw_header(self, context):
+        draw_panel_header_badge(self.layout, "bake", fallback_icon="STRIP_COLOR_03")
+
     def draw(self, context):
         owner, sim_pg, is_standalone = _resolve_ui_sim_object(context)
         if owner is not None:
+            draw_accent_bar(self.layout, sim_pg, "ui_accent_bake", scale_y=0.22)
             draw_bake_controls(self.layout, sim_pg, is_standalone=is_standalone)
 
 

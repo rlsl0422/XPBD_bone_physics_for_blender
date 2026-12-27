@@ -39,7 +39,7 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.shape_type = "CAPSULE"
         ch.mass = 0.22
         ch.radius = 0.028
-        ch.pose_stiffness = 0.14
+        ch.pose_stiffness = 0.59
         ch.positional_compliance = 0.0
         ch.angular_compliance = 0.0
         ch.joint_damping = 6.0
@@ -75,8 +75,8 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.shape_type = "CAPSULE"
         ch.mass = 0.28
         ch.radius = 0.032
-        ch.pose_stiffness = 0.34
-        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.68, p2=0.44, p3=0.22, t1=0.33, t2=0.67)
+        ch.pose_stiffness = 0.83
+        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.87, p2=0.73, p3=0.58, t1=0.33, t2=0.67)
         ch.positional_compliance = 0.0
         ch.angular_compliance = 0.0
         ch.joint_damping = 5.2
@@ -112,7 +112,7 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.shape_type = "CAPSULE"
         ch.mass = 0.4
         ch.radius = 0.045
-        ch.pose_stiffness = 0.55
+        ch.pose_stiffness = 0.94
         ch.positional_compliance = 0.0
         ch.angular_compliance = 0.0
         ch.joint_damping = 8.0
@@ -149,8 +149,8 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.radius = 0.016
         ch.box_size = (0.062, 0.042, 0.014)
         ch.corner_radius = 0.005
-        ch.pose_stiffness = 0.06
-        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.35, p2=0.10, p3=0.04, t1=0.25, t2=0.65)
+        ch.pose_stiffness = 0.45
+        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.85, p2=0.79, p3=0.77, t1=0.25, t2=0.65)
         ch.positional_compliance = 0.0
         ch.angular_compliance = 0.0
         ch.joint_damping = 3.5
@@ -187,12 +187,12 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.shape_type = "ROUNDED_BOX"
         ch.shape_orientation_mode = "RADIAL"
         ch.mass = 0.32
-        ch.radius = 0.016
-        ch.box_size = (0.064, 0.044, 0.018)
+        ch.radius = 0.0368
+        ch.box_size = (0.147, 0.044, 0.018)
         ch.corner_radius = 0.006
-        _reset_curve(ch.radius_curve, enabled=True, p0=0.85, p1=1.45, p2=1.88, p3=2.30, t1=0.50, t2=0.75)
-        ch.pose_stiffness = 0.34
-        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.48, p2=0.14, p3=0.07, t1=0.25, t2=0.65)
+        _reset_curve(ch.radius_curve, enabled=True, p0=0.37, p1=0.63, p2=0.82, p3=1.0, t1=0.50, t2=0.75)
+        ch.pose_stiffness = 0.83
+        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.75, p2=0.52, p3=0.47, t1=0.25, t2=0.65)
         ch.positional_compliance = 0.0
         ch.angular_compliance = 0.0
         ch.joint_damping = 4.6
@@ -232,8 +232,8 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.radius = 0.018
         ch.box_size = (0.062, 0.042, 0.018)
         ch.corner_radius = 0.006
-        ch.pose_stiffness = 0.20
-        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.45, p2=0.18, p3=0.08, t1=0.28, t2=0.68)
+        ch.pose_stiffness = 0.67
+        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.75, p2=0.60, p3=0.55, t1=0.28, t2=0.68)
         ch.positional_compliance = 0.0
         ch.angular_compliance = 0.0
         ch.joint_damping = 4.8
@@ -273,8 +273,8 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.radius = 0.022
         ch.box_size = (0.068, 0.048, 0.024)
         ch.corner_radius = 0.008
-        ch.pose_stiffness = 0.28
-        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.58, p2=0.30, p3=0.14, t1=0.30, t2=0.70)
+        ch.pose_stiffness = 0.77
+        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.81, p2=0.64, p3=0.54, t1=0.30, t2=0.70)
         ch.positional_compliance = 0.0
         ch.angular_compliance = 0.0
         ch.joint_damping = 6.2
@@ -314,7 +314,7 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.radius = 0.04
         ch.box_size = (0.052, 0.030, 0.018)
         ch.corner_radius = 0.006
-        ch.pose_stiffness = 0.12
+        ch.pose_stiffness = 0.55
         ch.positional_compliance = 0.0
         ch.angular_compliance = 0.0
         ch.joint_damping = 4.5
@@ -351,8 +351,7 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.shape_type = "CAPSULE"
         ch.mass = 0.6
         ch.radius = 0.055
-        ch.pose_stiffness = 0.38
-        ch.positional_compliance = 0.0
+        ch.pose_stiffness = 0.86
         ch.angular_compliance = 0.0
         ch.joint_damping = 0.45
         ch.linear_drag = 0.9
@@ -381,7 +380,7 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.mass = 0.8
         ch.radius = 0.06
         ch.box_size = (0.12, 0.16, 0.06)
-        ch.pose_stiffness = 0.05
+        ch.pose_stiffness = 0.43
         ch.positional_compliance = 0.0
         ch.angular_compliance = 0.0
         ch.joint_damping = 0.3
@@ -410,7 +409,7 @@ def apply_chain_preset(ch, preset: str) -> None:
         ch.shape_type = "CAPSULE"
         ch.mass = 3.5
         ch.radius = 0.075
-        ch.pose_stiffness = 0.65
+        ch.pose_stiffness = 0.96
         ch.positional_compliance = 0.0
         ch.angular_compliance = 0.0
         ch.joint_damping = 1.2
@@ -445,8 +444,8 @@ def apply_smart_group_tuning(ch, group_name: str, preset: str, avg_seg_len: floa
         ch.mass = 0.18
         ch.radius = clamp(avg_seg_len * 0.52, 0.022, 0.032)
         _reset_curve(ch.radius_curve, enabled=True, p0=1.0, p1=0.85, p2=0.70, p3=0.55, t1=0.33, t2=0.67)
-        ch.pose_stiffness = 0.09
-        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.45, p2=0.28, p3=0.12, t1=0.40, t2=0.70)
+        ch.pose_stiffness = 0.50
+        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.83, p2=0.77, p3=0.72, t1=0.40, t2=0.70)
         ch.linear_drag = 2.4
         ch.angular_drag = 5.5
         ch.joint_damping = 6.5
@@ -469,8 +468,8 @@ def apply_smart_group_tuning(ch, group_name: str, preset: str, avg_seg_len: floa
         ch.mass = 0.14
         ch.radius = clamp(avg_seg_len * 0.34, 0.012, 0.018)
         _reset_curve(ch.radius_curve, enabled=True, p0=1.0, p1=0.85, p2=0.70, p3=0.55, t1=0.33, t2=0.67)
-        ch.pose_stiffness = 0.07
-        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.45, p2=0.28, p3=0.12, t1=0.40, t2=0.70)
+        ch.pose_stiffness = 0.47
+        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.85, p2=0.81, p3=0.77, t1=0.40, t2=0.70)
         ch.linear_drag = 2.6
         ch.angular_drag = 5.5
         ch.joint_damping = 6.5
@@ -490,8 +489,11 @@ def apply_smart_group_tuning(ch, group_name: str, preset: str, avg_seg_len: floa
         ch.collision_layer = 4
         ch.collision_mask = 29
         ch.radius = clamp(avg_seg_len * 0.42, 0.012, 0.026)
-        ch.pose_stiffness = 0.20 if group_name == "Hair" else 0.45
-        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.78, p2=0.56, p3=0.35, t1=0.33, t2=0.67)
+        ch.pose_stiffness = 0.67 if group_name == "Hair" else 0.90
+        if group_name == "Hair":
+            _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.91, p2=0.80, p3=0.69, t1=0.33, t2=0.67)
+        else:
+            _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.93, p2=0.82, p3=0.68, t1=0.33, t2=0.67)
         ch.linear_drag = 3.2
         ch.angular_drag = 6.0
         ch.joint_damping = 8.0
@@ -514,8 +516,8 @@ def apply_smart_group_tuning(ch, group_name: str, preset: str, avg_seg_len: floa
         ch.box_size = (0.052, clamp(avg_seg_len * 1.10, 0.026, 0.045), 0.015)
         ch.corner_radius = 0.005
         ch.radius = clamp(avg_seg_len * 0.45, 0.012, 0.020)
-        ch.pose_stiffness = 0.02
-        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.35, p2=0.22, p3=0.10, t1=0.35, t2=0.68)
+        ch.pose_stiffness = 0.38
+        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=1.0, p1=0.94, p2=0.93, p3=0.92, t1=0.35, t2=0.68)
         ch.linear_drag = 3.8
         ch.angular_drag = 5.5
         ch.joint_damping = 6.0
@@ -534,13 +536,13 @@ def apply_smart_group_tuning(ch, group_name: str, preset: str, avg_seg_len: floa
         ch.collision_mask = 21
         ch.shape_type = "ROUNDED_BOX"
         ch.shape_orientation_mode = "RADIAL"
-        ch.box_size = (0.064, clamp(avg_seg_len * 1.55, 0.036, 0.052), 0.018)
+        ch.box_size = (0.147, clamp(avg_seg_len * 1.55, 0.036, 0.052), 0.018)
         ch.corner_radius = 0.006
-        ch.radius = clamp(avg_seg_len * 0.55, 0.013, 0.018)
-        _reset_curve(ch.radius_curve, enabled=True, p0=0.85, p1=1.45, p2=1.88, p3=2.30, t1=0.50, t2=0.75)
+        ch.radius = clamp(avg_seg_len * 0.55, 0.013, 0.018) * 2.30
+        _reset_curve(ch.radius_curve, enabled=True, p0=0.37, p1=0.63, p2=0.82, p3=1.0, t1=0.50, t2=0.75)
         ch.gravity_scale = 0.55
-        ch.pose_stiffness = 0.38
-        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=0.80, p1=0.45, p2=0.12, p3=0.065, t1=0.18, t2=0.62)
+        ch.pose_stiffness = 0.86
+        _reset_curve(ch.pose_stiffness_curve, enabled=True, p0=0.93, p1=0.74, p2=0.50, p3=0.45, t1=0.18, t2=0.62)
         ch.linear_drag = 2.8
         ch.angular_drag = 4.8
         ch.joint_damping = 5.0
