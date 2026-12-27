@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "xpbd_bone_physics"
-version = "1.4.0-beta.2"
+version = "1.4.0-beta.3"
 name = "XPBD Bone Physics"
 tagline = "High-performance C++ SIMD XPBD bone & adaptive cloth physics"
 maintainer = "rlsl0422"

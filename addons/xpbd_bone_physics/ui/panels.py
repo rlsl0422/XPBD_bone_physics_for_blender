@@ -1011,7 +1011,7 @@ class XPBDBONE_PT_chains(Panel):
                             ovcol.prop(ov, "mass")
                         ovcol.prop(ov, "override_drive")
                         if ov.override_drive:
-                            ovcol.prop(ov, "pose_stiffness")
+                            ovcol.prop(ov, "pose_stiffness", slider=True)
                         ovcol.prop(ov, "override_shape")
                         if ov.override_shape:
                             ovcol.prop(ov, "shape_type")

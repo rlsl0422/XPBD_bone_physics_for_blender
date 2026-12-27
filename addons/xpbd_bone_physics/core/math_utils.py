@@ -100,6 +100,8 @@ def pose_stiffness_to_compliance(stiffness: float) -> float:
         alpha(s) = 0.40 * (1 - s)^2 / s
     Approaches +inf smoothly as s -> 0 and 0 smoothly as s -> 1, removing the
     0..0.1 jump and spreading usable stiffness linearly across 0..1.
+    Values >= 1.0 saturate pairwise compliance at 0.0; overdrive above 1.0 is
+    handled by pose_stiffness_to_root_compliance().
     """
     s = max(0.0, min(1.0, float(stiffness)))
     if s <= 0.0001:
@@ -119,6 +121,34 @@ def compliance_to_pose_stiffness(compliance: float) -> float:
         return 1.0
     r = c / _POSE_STIFFNESS_SCALE
     return max(0.0, min(1.0, 0.5 * ((2.0 + r) - math.sqrt(r * (r + 4.0)))))
+
+
+POSE_STIFFNESS_OVERDRIVE_MAX: float = 3.0
+_POSE_STIFFNESS_ROOT_SCALE: float = 0.50
+
+
+def pose_stiffness_overdrive_factor(stiffness: float) -> float:
+    """Normalized overdrive factor u in [0, 1] for Pose Stiffness > 1.0 (1.0 -> 0, 3.0+ -> 1)."""
+    s = float(stiffness)
+    if s <= 1.0001:
+        return 0.0
+    span = max(1e-6, POSE_STIFFNESS_OVERDRIVE_MAX - 1.0)
+    return clamp((s - 1.0) / span, 0.0, 1.0)
+
+
+def pose_stiffness_to_root_compliance(stiffness: float) -> float:
+    """Smooth angular compliance for Root-Anchor Overdrive PoseDrive when Pose Stiffness > 1.0.
+
+    Returns 1e9 (inactive) for s <= 1.0 so [0, 1] stays bit-for-bit identical to pairwise beta.2,
+    then transitions smoothly from +inf down to 0.0 across (1.0, POSE_STIFFNESS_OVERDRIVE_MAX].
+    """
+    u = pose_stiffness_overdrive_factor(stiffness)
+    if u <= 0.0001:
+        return 1e9
+    if u >= 0.9999:
+        return 0.0
+    one_minus_u = 1.0 - u
+    return _POSE_STIFFNESS_ROOT_SCALE * (one_minus_u * one_minus_u) / u
 
 
 def axis_mode_to_vec(axis_mode: str) -> Vector:

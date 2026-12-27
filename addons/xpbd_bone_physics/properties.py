@@ -801,7 +801,7 @@ class XPBDBONE_PG_BoneOverride(PropertyGroup):
     mass: FloatProperty(name="Mass", default=0.5, min=0.001, max=50.0, update=_mark_topology_dirty)
 
     override_drive: BoolProperty(name="Override Drive", default=False, update=_mark_topology_dirty)
-    pose_stiffness: FloatProperty(name="Pose Stiffness", description="Linearized pose-return stiffness (0 = free physics, 1 = rigid pose lock)", default=0.5, min=0.0, max=1.0, subtype="FACTOR", update=_mark_topology_dirty)
+    pose_stiffness: FloatProperty(name="Pose Stiffness", description="Linearized pose-return stiffness (0 = free physics, 0..1 = linear pairwise range, 1..10 = high-stiffness root-anchored overdrive)", default=0.5, min=0.0, soft_min=0.0, soft_max=10.0, max=10.0, step=1, precision=2, update=_mark_topology_dirty)
 
     override_limits: BoolProperty(name="Override Limits", default=False, update=_mark_topology_dirty)
     joint_type: EnumProperty(name="Joint Type", items=JOINT_TYPE_ITEMS, default="SWING_TWIST", update=_mark_topology_dirty)
@@ -851,7 +851,7 @@ class XPBDBONE_PG_ChainConfig(PropertyGroup):
     capsule_length: FloatProperty(name="Cylinder Length", default=0.06, min=0.0, max=1.0, unit="LENGTH", precision=3, step=0.5, description="Manual capsule cylinder length (Manual Length mode)", update=_mark_topology_dirty)
     neighbor_link_anchor_mode: EnumProperty(name="Link Anchor", items=LINK_ANCHOR_MODE_ITEMS, default="AUTO_SIDE", description="Where neighbor cross-links attach on Box/RoundedBox bodies", update=_mark_topology_dirty)
 
-    pose_stiffness: FloatProperty(name="Pose Stiffness", description="Linearized pose-return stiffness (0 = free physics, 1 = rigid pose lock)", default=0.5, min=0.0, max=1.0, subtype="FACTOR", update=_mark_topology_dirty)
+    pose_stiffness: FloatProperty(name="Pose Stiffness", description="Linearized pose-return stiffness (0 = free physics, 0..1 = linear pairwise range, 1..10 = high-stiffness root-anchored overdrive)", default=0.5, min=0.0, soft_min=0.0, soft_max=10.0, max=10.0, step=1, precision=2, update=_mark_topology_dirty)
     pose_stiffness_curve: PointerProperty(type=XPBDBONE_PG_Curve4)
     positional_compliance: FloatProperty(name="Pos Compliance", default=0.0, min=0.0, max=0.1, precision=4, update=_mark_topology_dirty)
     angular_compliance: FloatProperty(name="Ang Compliance", default=0.0, min=0.0, max=0.1, precision=4, update=_mark_topology_dirty)
@@ -962,7 +962,7 @@ class XPBDBONE_PG_GroupTuner(PropertyGroup):
     radius_curve: PointerProperty(type=XPBDBONE_PG_Curve4)
     pose_stiffness_curve: PointerProperty(type=XPBDBONE_PG_Curve4)
 
-    pose_stiffness: FloatProperty(name="Pose Stiffness", description="Linearized pose-return stiffness (0 = free physics, 1 = rigid pose lock)", default=0.5, min=0.0, max=1.0, subtype="FACTOR", update=_make_gt_updater("pose_stiffness"))
+    pose_stiffness: FloatProperty(name="Pose Stiffness", description="Linearized pose-return stiffness (0 = free physics, 0..1 = linear pairwise range, 1..10 = high-stiffness root-anchored overdrive)", default=0.5, min=0.0, soft_min=0.0, soft_max=10.0, max=10.0, step=1, precision=2, update=_make_gt_updater("pose_stiffness"))
     positional_compliance: FloatProperty(name="Pos Compliance", default=0.0, min=0.0, max=0.1, precision=4, update=_make_gt_updater("positional_compliance"))
     angular_compliance: FloatProperty(name="Ang Compliance", default=0.0, min=0.0, max=0.1, precision=4, update=_make_gt_updater("angular_compliance"))
     joint_damping: FloatProperty(name="Joint Damping", description="Internal bending resistance that settles joint oscillation quickly", default=4.0, min=0.0, max=30.0, update=_make_gt_updater("joint_damping"))

@@ -22,7 +22,9 @@ from .math_utils import (
     make_hinge_frame,
     normalize_safe,
     quat_from_to,
+    pose_stiffness_overdrive_factor,
     pose_stiffness_to_compliance,
+    pose_stiffness_to_root_compliance,
     sample_curve4,
     stiffness_to_compliance,
     xpbd_quat_to_bl,
@@ -191,6 +193,7 @@ class MappedBody:
     parent_body_idx: int = -1
     root_kin_body_idx: int = -1
     pose_drive_idx: int = -1
+    root_pose_drive_idx: int = -1
     mode: BodyMode = BodyMode.DYNAMIC
     shape_type: BodyShapeType = BodyShapeType.CAPSULE
     writeback_mode: str = "ROTATION_ONLY"
@@ -291,6 +294,8 @@ class ArmatureSimSession:
 
         self._drive_indices_list: List[int] = []
         self._drive_body_indices_list: List[int] = []
+        self._drive_parent_indices_list: List[int] = []
+        self._has_world_pose_drive: bool = False
         self._drive_idx_buf = np.zeros((0,), dtype=np.int32)
         self._drive_quat_buf = np.zeros((0, 4), dtype=np.float32)
 
@@ -1043,7 +1048,33 @@ class ArmatureSimSession:
         self._kin_indices_list.clear()
         self._drive_indices_list.clear()
         self._drive_body_indices_list.clear()
+        self._drive_parent_indices_list.clear()
+        self._has_world_pose_drive = False
         dummy_idx = n_bodies  # C++ RigidBodySoA::dummy_idx == active_count
+
+        # Pre-Pass 2: Resolve parent_body_idx and nearest kinematic ancestor for all bodies
+        for i, item in enumerate(pending):
+            mb = self.mapped_bodies[i]
+            if mb.mode == BodyMode.KINEMATIC:
+                mb.root_kin_body_idx = i
+                continue
+            if mb.parent_bone_name in self.bone_to_body:
+                mb.parent_body_idx = self.bone_to_body[mb.parent_bone_name]
+            elif item.get("virtual_anchor_key") in anchor_key_to_body:
+                mb.parent_body_idx = anchor_key_to_body[item["virtual_anchor_key"]]
+
+        for mb in self.mapped_bodies:
+            if mb.mode == BodyMode.KINEMATIC:
+                mb.root_kin_body_idx = mb.body_idx
+                continue
+            cur = mb.parent_body_idx
+            guard = 0
+            while 0 <= cur < n_bodies and guard < 256:
+                if self.mapped_bodies[cur].mode == BodyMode.KINEMATIC:
+                    mb.root_kin_body_idx = cur
+                    break
+                cur = self.mapped_bodies[cur].parent_body_idx
+                guard += 1
 
         for i, item in enumerate(pending):
             mb = self.mapped_bodies[i]
@@ -1054,12 +1085,7 @@ class ArmatureSimSession:
                 self._kin_indices_list.append(i)
                 continue
 
-            if mb.parent_bone_name in self.bone_to_body:
-                mb.parent_body_idx = self.bone_to_body[mb.parent_bone_name]
-            elif item.get("virtual_anchor_key") in anchor_key_to_body:
-                mb.parent_body_idx = anchor_key_to_body[item["virtual_anchor_key"]]
-
-            stiff = float(ch.pose_stiffness)
+            stiff = max(0.0, float(ch.pose_stiffness))
             if ch.pose_stiffness_curve.enabled:
                 stiff_mul = clamp(
                     evaluate_group_curve(
@@ -1073,10 +1099,12 @@ class ArmatureSimSession:
                     0.0,
                     1.0,
                 )
-                stiff = clamp(stiff * stiff_mul, 0.0, 1.0)
+                stiff = max(0.0, stiff * stiff_mul)
             if ov is not None and ov.override_drive:
-                stiff = float(ov.pose_stiffness)
+                stiff = max(0.0, float(ov.pose_stiffness))
             drive_comp = pose_stiffness_to_compliance(stiff)
+            root_drive_comp = pose_stiffness_to_root_compliance(stiff)
+            root_overdrive = pose_stiffness_overdrive_factor(stiff)
 
             if mb.parent_body_idx >= 0:
                 parent_item = pending[mb.parent_body_idx]
@@ -1178,6 +1206,7 @@ class ArmatureSimSession:
                     mb.pose_drive_idx = pd_idx
                     self._drive_indices_list.append(pd_idx)
                     self._drive_body_indices_list.append(mb.body_idx)
+                    self._drive_parent_indices_list.append(mb.parent_body_idx)
 
             elif mb.mode == BodyMode.DRIVEN or stiff > 0.0001:
                 # Root dynamic/driven body -> world pose drive via dummy_idx
@@ -1192,6 +1221,34 @@ class ArmatureSimSession:
                 mb.pose_drive_idx = pd_idx
                 self._drive_indices_list.append(pd_idx)
                 self._drive_body_indices_list.append(mb.body_idx)
+                self._drive_parent_indices_list.append(-1)
+                self._has_world_pose_drive = True
+
+            # Root-Anchor Overdrive PoseDrive for effective stiffness > 1.0
+            if root_drive_comp < 1e8:
+                anchor_idx = mb.root_kin_body_idx if (0 <= mb.root_kin_body_idx < n_bodies) else -1
+                if anchor_idx != mb.parent_body_idx:
+                    if anchor_idx >= 0:
+                        qa_root = pending[anchor_idx]["rest_com_arm"].to_quaternion().normalized()
+                        qb_rest = item["rest_com_arm"].to_quaternion().normalized()
+                        rel_root_q = (qa_root.inverted() @ qb_rest).normalized()
+                        solver_anchor = anchor_idx
+                    else:
+                        rel_root_q = xpbd_quat_to_bl(item["desc"].quat)
+                        solver_anchor = dummy_idx
+                        self._has_world_pose_drive = True
+                    root_damp = float(ch.joint_damping) * root_overdrive
+                    rpd_idx = self.solver.add_pose_drive(
+                        solver_anchor,
+                        mb.body_idx,
+                        target_rel_quat_xyzw=bl_quat_to_xpbd(rel_root_q),
+                        compliance=root_drive_comp,
+                        damping=root_damp,
+                    )
+                    mb.root_pose_drive_idx = rpd_idx
+                    self._drive_indices_list.append(rpd_idx)
+                    self._drive_body_indices_list.append(mb.body_idx)
+                    self._drive_parent_indices_list.append(anchor_idx)
 
         # Pass 3: Cross-chain Neighbor Links (with Box side-edge anchors + cloth compression buckling)
         existing_dist_pairs: Set[Tuple[int, int]] = set()
@@ -1416,20 +1473,6 @@ class ArmatureSimSession:
                     0.0008,
                     12.0,
                 )
-
-        # Resolve nearest kinematic ancestor body for fast-motion rigid carry
-        for mb in self.mapped_bodies:
-            if mb.mode == BodyMode.KINEMATIC:
-                mb.root_kin_body_idx = mb.body_idx
-                continue
-            cur = mb.parent_body_idx
-            guard = 0
-            while 0 <= cur < n_bodies and guard < 256:
-                if self.mapped_bodies[cur].mode == BodyMode.KINEMATIC:
-                    mb.root_kin_body_idx = cur
-                    break
-                cur = self.mapped_bodies[cur].parent_body_idx
-                guard += 1
 
         self._rebuild_fast_caches(arm_obj)
         self.sim_generation += 1
@@ -2044,6 +2087,8 @@ class ArmatureSimSession:
             )
 
         # 5. Bulk update Pose Drive targets (skip unchanged static rest frames)
+        if self._has_world_pose_drive:
+            kin_q_sig_list.append((round(arm_q.w, 4), round(arm_q.x, 4), round(arm_q.y, 4), round(arm_q.z, 4)))
         kin_q_sig = tuple(kin_q_sig_list)
         if self._drive_indices_list:
             if (not self._drive_targets_synced) or frame_changed or refresh_kin_fk or self.animated_bones or (kin_q_sig != self._last_kin_q_sig):
@@ -2055,10 +2100,9 @@ class ArmatureSimSession:
                         q_arm = anim_arm_mats[mb.bone_name].to_quaternion().normalized()
                         target_arm_qs[i] = q_arm
                         target_wqs[i] = (arm_q @ q_arm).normalized()
-                for row, b_idx in enumerate(self._drive_body_indices_list):
-                    mb = self.mapped_bodies[b_idx]
-                    if mb.parent_body_idx >= 0:
-                        rel_q = (target_arm_qs[mb.parent_body_idx].inverted() @ target_arm_qs[b_idx]).normalized()
+                for row, (p_idx, b_idx) in enumerate(zip(self._drive_parent_indices_list, self._drive_body_indices_list)):
+                    if p_idx >= 0:
+                        rel_q = (target_arm_qs[p_idx].inverted() @ target_arm_qs[b_idx]).normalized()
                         self._drive_quat_buf[row, :] = bl_quat_to_xpbd(rel_q)
                     else:
                         self._drive_quat_buf[row, :] = bl_quat_to_xpbd(target_wqs[b_idx])
