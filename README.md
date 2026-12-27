@@ -1,0 +1,119 @@
+**English** | [한국어](README_KO.md)
+
+# XPBD Bone Physics & MMD Tools Lite (Beta)
+
+[![Blender](https://img.shields.io/badge/Blender-4.2%2B%20%7C%205.3-orange?logo=blender&logoColor=white)](https://www.blender.org/)
+[![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.1-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
+
+> [!NOTE]
+> This is an early **Beta** release (`xpbd_bone_physics v1.4.0-beta.1` / `mmd_tools_lite v0.1.0-beta.1`). Bug reports and feedback are welcome on **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)**!
+
+Two companion Blender extensions designed to work seamlessly together:
+
+- **`XPBD Bone Physics`** (`v1.4.0-beta.1`) — High-performance C++17 SIMD (`AVX-512` / `AVX2` / `SSE4.2` / `Scalar`) XPBD bone physics & collision solver for hair, skirts, ribbons, ties, and accessories, with 3D gizmos, interactive soft grab, and keyframe baking. **Prebuilt Windows x64 DLL included.**
+- **`MMD Tools Lite`** (`v0.1.0-beta.1`) — Fast PMX/PMD importer with offline JP→EN translation, material merge/atlas optimization, Blender 5.3 Anime Lighting NPR shader (with EEVEE Toon fallback on 4.2–5.2), automated Rigify + Face Control Rig, and one-click XPBD Bone Physics setup & optimizer.
+
+---
+
+## Requirements
+
+- **Blender 4.2+** (**Blender 5.3+** recommended for the Anime Lighting NPR shader; Blender 4.2–5.2 automatically falls back to EEVEE Toon).
+- **Windows 10/11 (x64)**: Works out of the box using the bundled `xpbd_bone_capi.dll`.  
+  *(Requires the standard Microsoft Visual C++ 2015–2022 x64 Redistributable if not already installed.)*
+- **Linux / macOS**: Build the native library from `native/xpbd_core/` (see below).
+
+---
+
+## Repository Structure
+
+```text
+├── releases/                 # Ready-to-install Blender extension ZIP packages
+│   ├── xpbd_bone_physics-1.4.0-beta.1-windows_x64.zip
+│   └── mmd_tools_lite-0.1.0-beta.1.zip
+├── addons/                   # Unpacked add-on sources (Windows x64 DLL included)
+│   ├── xpbd_bone_physics/
+│   └── mmd_tools_lite/
+├── native/
+│   └── xpbd_core/            # C++17 SIMD solver source & CMakeLists.txt
+├── LICENSE                   # GNU GPL v3.0
+└── NOTICE.md                 # Third-party attribution & credits
+```
+
+---
+
+## Installation (Blender 4.2+ / 5.x)
+
+1. Download both ZIP files from **[GitHub Releases](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)** (or [`releases/`](releases/) in this repo):
+   - `xpbd_bone_physics-1.4.0-beta.1-windows_x64.zip`
+   - `mmd_tools_lite-0.1.0-beta.1.zip`
+2. In Blender, go to **`Edit > Preferences > Get Extensions`**.
+3. Click the **`⌄`** dropdown menu in the top-right corner and choose **`Install from Disk...`** (or simply drag and drop each `.zip` file into the Blender window).
+4. Install **`XPBD Bone Physics` first**, then **`MMD Tools Lite`**, so the XPBD bridge activates immediately.
+5. Make sure both extensions are enabled. *(Rigify is automatically enabled when converting MMD models.)*
+
+---
+
+## Quick Usage
+
+### 1. MMD Model Workflow (`MMD Lite` N-Panel tab)
+
+1. Press **`N`** in the 3D Viewport and open the **`MMD Lite`** tab *(or use `File > Import > MMD Model Lite (.pmx/.pmd)`)*.
+2. Keep the default pipeline toggles checked:
+   - `Translate JP → EN`
+   - `Convert to Rigify`
+   - `Build Face Control Rig`
+   - `Setup XPBD Bone Physics`
+3. Click **`Import MMD Model Lite`** and select a `.pmx` or `.pmd` file.
+4. *(Optional)* In **Materials & Shaders**, adjust `Material Merge` (`By Texture` / `Texture Atlas`) or `Shader Preset` (`Anime Lighting 5.3` / `EEVEE Toon` / `Principled`), then click **`Optimize Mats`** or **`Convert / Apply`**.
+5. *(Optional)* Under **XPBD Bone Physics Bridge**, click **`Optimize Physics & Colliders`** to automatically refine collider clearance and joint limits.
+
+### 2. XPBD Bone Physics Workflow (`XPBD Physics` N-Panel tab)
+
+1. Select your Armature in the 3D Viewport and open the **`XPBD Physics`** tab.
+2. For non-MMD armatures, click **`1-Click Auto Setup`** *(or **`Manual Init`** to assign chains manually)*.
+3. Toggle **`Sim: ON`** (in the panel or the 3D Viewport header quick controls) and press **`Space`** to play or move/pose bones in Pose Mode.
+4. Useful tools:
+   - **`Grab 3D`**: Interactively pull hair/skirts/ties directly in the viewport.
+   - **`Chain Groups & Shapes`** / **`Body & Scene Colliders`**: Tune collision shapes, layers, and parameters with 3D gizmos.
+   - **`Keyframe Bake → Bake Keyframes`**: Bake the simulation to Layered Actions / keyframes.
+   - **Experimental Cloth Mesh Solver**: Toggle in `Edit > Preferences > Add-ons > XPBD Bone Physics > Cloth Mesh Solver (Experimental)`.
+
+---
+
+## Building Native C++ Library from Source (Optional)
+
+Windows users do **not** need to build anything—the prebuilt `xpbd_bone_capi.dll` is already included.  
+For **Linux / macOS** or developers modifying the C++ solver:
+
+```bash
+cmake -S native/xpbd_core -B build_xpbd -DCMAKE_BUILD_TYPE=Release
+cmake --build build_xpbd --config Release
+```
+
+Run the standalone C++ test suite & SIMD benchmark:
+
+```bash
+./build_xpbd/xpbd_tests   # Linux / macOS
+# build_xpbd\xpbd_tests.exe  (Windows)
+```
+
+Place the built library (`libxpbd_bone_capi.so`, `libxpbd_bone_capi.dylib`, or `xpbd_bone_capi.dll`) inside `addons/xpbd_bone_physics/lib/<platform>/` (`linux_x64`, `macos_arm64`, `macos_x64`, or `windows_x64`), or point to it via **`Custom xpbd_bone_capi Path`** in the add-on Preferences.
+
+---
+
+## Known Beta Limitations
+
+- Prebuilt binary is currently provided for **Windows x64** only (Linux/macOS require a local CMake build).
+- The **Anime Lighting 5.3** NPR shader requires Blender 5.3+ Material Lighting nodes; older versions (4.2–5.2) automatically fall back to **EEVEE Toon**.
+- The **Cloth Mesh Solver** is still experimental and disabled by default in Preferences.
+
+---
+
+## Credits, Attribution & License
+
+Both add-ons and the native C++17 core are licensed under the **GNU General Public License v3.0 or later (GPL-3.0-or-later)**. See [`LICENSE`](LICENSE).
+
+**MMD Tools Lite** is an independent project inspired by and referencing **[MMD Tools (`blender_mmd_tools`)](https://github.com/MMD-Blender/blender_mmd_tools)** (GPL-3.0-or-later) for PMX/PMD format conventions, JP→EN naming conventions, rigid-body/joint coordinate conversion, and legacy shader node detection.
+
+Full upstream copyright and contributor credits (sugiany, powroupi, UuuNyaa, rintrint, and the MMD & Blender Team) are listed in [`NOTICE.md`](NOTICE.md).

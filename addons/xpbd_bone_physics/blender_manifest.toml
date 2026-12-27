@@ -1,0 +1,19 @@
+schema_version = "1.0.0"
+id = "xpbd_bone_physics"
+version = "1.4.0-beta.1"
+name = "XPBD Bone Physics"
+tagline = "High-performance C++ SIMD XPBD bone & adaptive cloth physics"
+maintainer = "rlsl0422"
+website = "https://github.com/rlsl0422/XPBD_bone_physics_for_blender"
+type = "add-on"
+tags = ["Animation", "Physics", "Rigging"]
+blender_version_min = "4.2.0"
+license = ["SPDX:GPL-3.0-or-later"]
+platforms = ["windows-x64"]
+
+[build]
+paths_exclude_pattern = [
+  "__pycache__/",
+  "*.pyc",
+  "/.git/",
+]

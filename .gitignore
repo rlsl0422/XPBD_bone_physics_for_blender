@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+
+# C/C++ & CMake build artifacts
+build/
+build_*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+*.obj
+*.o
+*.lib
+*.exp
+*.pdb
+*.ilk
+*.pgc
+*.pgd
+
+# Blender backups
+*.blend1
+*.blend2
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Keep prebuilt Windows DLL and packaged release ZIPs tracked
+!addons/xpbd_bone_physics/lib/windows_x64/*.dll
+!releases/*.zip
