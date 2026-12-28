@@ -245,7 +245,7 @@ def _resolve_finger_chains(
             for ch in children_map.get(last_bn, []):
                 cb = by_name[ch]
                 cjp = cb.get("mmd_name_j", "") or ""
-                if ch.endswith("_Tip") or "先" in cjp or bool(cb.get("mmd_is_tip", False)):
+                if ch.endswith("_Tip") or "先" in cjp or (bool(cb.get("mmd_is_tip", False)) and int(cb.get("mmd_vert_count") or 0) == 0):
                     tip_name = ch
                     break
 

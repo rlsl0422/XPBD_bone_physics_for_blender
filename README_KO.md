@@ -4,15 +4,24 @@
 
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B%20%7C%205.3-orange?logo=blender&logoColor=white)](https://www.blender.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.4-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
+[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.5-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
 
 > [!NOTE]
-> 본 배포본은 초기 **베타(Beta)** 버전입니다 (`xpbd_bone_physics v1.4.0-beta.3` / `mmd_tools_lite v0.1.0-beta.3`). 버그 제보 및 피드백은 **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)** 에 남겨주세요!
+> 본 배포본은 초기 **베타(Beta)** 버전입니다 (`xpbd_bone_physics v1.4.0-beta.3` / `mmd_tools_lite v0.1.0-beta.4`). 버그 제보 및 피드백은 **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)** 에 남겨주세요!
 
 함께 연동되도록 설계된 두 개의 Blender 익스텐션입니다:
 
 - **`XPBD Bone Physics`** (`v1.4.0-beta.3`) — 머리카락, 치마, 리본, 넥타이, 액세서리 등을 위한 고성능 C++17 SIMD (`AVX-512` / `AVX2` / `SSE4.2` / `Scalar`) XPBD 본 물리 및 충돌 솔버입니다. 3D 기즈모, 인터랙티브 그랩, 키프레임 베이크를 지원합니다. **Windows x64 사전 빌드 DLL 포함.**
-- **`MMD Tools Lite`** (`v0.1.0-beta.3`) — 오프라인 일본어→영어 번역, 머티리얼 병합/아틀라스 최적화, Blender 5.3 Anime Lighting NPR 셰이더(4.2–5.2에서는 EEVEE Toon 자동 폴백), 자동 Rigify 및 페이스 컨트롤 리그 생성, 원클릭 XPBD 물리 셋업·최적화를 지원하는 경량 PMX/PMD 임포터입니다.
+- **`MMD Tools Lite`** (`v0.1.0-beta.4`) — 오프라인 일본어→영어 번역, 머티리얼 병합/아틀라스 최적화, Blender 5.3 Anime Lighting NPR 셰이더(4.2–5.2에서는 EEVEE Toon 자동 폴백), 자동 Rigify 및 페이스 컨트롤 리그 생성, 원클릭 XPBD 물리 셋업·최적화를 지원하는 경량 PMX/PMD 임포터입니다.
+
+---
+
+## Beta 5 주요 변경 사항
+
+- **MMD Tools Lite `v0.1.0-beta.4`**
+  - 명시적 `displayConnection`이 없는(`-1` 또는 `(0, 0, 0)`) 유효 본(손목, 말단 손가락/엄지, 치마 끝, 발가락, 트위스트 본 등)의 tail이 하늘(`+Z`)을 향한 채 임포트되던 버그를 수정했습니다. 부모→자식 위상 순서로 고정 회전축(`mb.axis`), 유효 자식 본(손가락 루트/체인), 부모 세그먼트 연장(발가락 수평 투영) 및 가중치 정점 95퍼센타일 투영 길이를 사용해 정확한 tail을 추론합니다.
+  - PMX `localCoordinate` 롤 정렬 시 본 축과 평행한 축(`|dot| >= 0.95`)을 건너뛰도록 가드를 추가하고, `mmd_has_explicit_tail` 속성 추가 및 `mmd_is_tip` 판별을 무가중치/팁 마커 본으로 정확히 제한했습니다.
+  - Rigify 변환 시 손목 및 말단 손가락 tail이 위로 꺾이지 않도록 방향 검증·메쉬 투영 방어 가드를 추가했습니다.
 
 ---
 
@@ -59,7 +68,7 @@
 ```text
 ├── releases/                 # Blender에 바로 설치 가능한 ZIP 패키지
 │   ├── xpbd_bone_physics-1.4.0-beta.3-windows_x64.zip
-│   └── mmd_tools_lite-0.1.0-beta.3.zip
+│   └── mmd_tools_lite-0.1.0-beta.4.zip
 ├── addons/                   # 애드온 원본 폴더 (Windows x64 DLL 포함)
 │   ├── xpbd_bone_physics/
 │   └── mmd_tools_lite/
@@ -75,7 +84,7 @@
 
 1. **[GitHub Releases](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)** 페이지(또는 저장소의 [`releases/`](releases/) 폴더)에서 아래 두 ZIP 파일을 다운로드합니다:
    - `xpbd_bone_physics-1.4.0-beta.3-windows_x64.zip`
-   - `mmd_tools_lite-0.1.0-beta.3.zip`
+   - `mmd_tools_lite-0.1.0-beta.4.zip`
 2. Blender에서 **`Edit > Preferences > Get Extensions`** 로 이동합니다.
 3. 우측 상단 **`⌄`** 메뉴에서 **`Install from Disk...`** 를 선택하거나, 각 `.zip` 파일을 Blender 창으로 드래그 앤 드롭합니다.
 4. XPBD 연동이 즉시 활성화되도록 **`XPBD Bone Physics`를 먼저 설치**한 뒤 **`MMD Tools Lite`** 를 설치하세요.

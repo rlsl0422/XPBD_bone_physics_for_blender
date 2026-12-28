@@ -341,8 +341,13 @@ def _create_fitted_metarig(
                 ha_h = _head(ha_slot)
                 fa_h = _ensure_pole_bend(ua_h, fa_h, ha_h, Vector((0.0, 1.0, 0.0)), min_offset=0.008)
                 ha_t = _tail(ha_slot)
-                if (ha_t - ha_h).length < 0.02:
-                    ha_t = ha_h + (ha_h - fa_h).normalized() * 0.06
+                fa_dir = (ha_h - fa_h).normalized() if (ha_h - fa_h).length > 1e-4 else Vector((1.0 if sd == ".L" else -1.0, 0.0, 0.0))
+                if (ha_t - ha_h).length < 0.02 or (ha_t - ha_h).normalized().dot(fa_dir) < 0.25:
+                    mid1_slot = f"f_middle.01{sd}"
+                    if mid1_slot in cls.core_slots and (_head(mid1_slot) - ha_h).length >= 0.02:
+                        ha_t = _head(mid1_slot)
+                    else:
+                        ha_t = ha_h + fa_dir * 0.06
                 if sh_slot in cls.core_slots:
                     sh_h = _head(sh_slot)
                     ebs[f"shoulder{sd}"].head = sh_h
@@ -405,13 +410,44 @@ def _create_fitted_metarig(
                 tip_bn = cls.finger_chains.get(f"{fn}{sd}", {}).get("tip")
                 if s3 in cls.core_slots:
                     p3 = _head(s3)
+                    seg2_len = max(0.008, (p3 - p2).length)
+                    prev_dir = (p3 - p2).normalized() if (p3 - p2).length > 1e-5 else Vector((0.0, 0.0, 0.0))
+
+                    def _p4_ok(cand: Vector) -> bool:
+                        v = cand - p3
+                        if v.length < 0.006:
+                            return False
+                        return prev_dir.length < 1e-5 or v.normalized().dot(prev_dir) >= 0.35
+
                     p4 = _tail(s3)
-                    if (p4 - p3).length < 0.008 and tip_bn and tip_bn in mmd_bones:
+                    s3_bn = cls.core_slots[s3]
+                    has_exp = bool(mmd_bones[s3_bn].get("mmd_has_explicit_tail", True)) if s3_bn in mmd_bones else True
+                    if (not has_exp or not _p4_ok(p4)) and tip_bn and tip_bn in mmd_bones:
                         tp = mmd_bones[tip_bn].head_local.copy()
-                        if (tp - p3).length >= 0.006:
+                        if _p4_ok(tp):
                             p4 = tp
-                    if (p4 - p3).length < 0.008:
-                        p4 = p3 + (p3 - p2).normalized() * max(0.012, (p3 - p2).length * 0.75)
+                    if not _p4_ok(p4):
+                        # Fit terminal tip length along prev_dir from weighted mesh vertices
+                        fitted = False
+                        if prev_dir.length > 1e-5 and mesh_obj is not None:
+                            vg3 = mesh_obj.vertex_groups.get(s3_bn)
+                            if vg3 is not None:
+                                gi = vg3.index
+                                projs = []
+                                for v in mesh_obj.data.vertices:
+                                    if any(g.group == gi and g.weight > 0.25 for g in v.groups):
+                                        d = (v.co - p3).dot(prev_dir)
+                                        if d > 0.003:
+                                            projs.append(d)
+                                if len(projs) >= 4:
+                                    projs.sort()
+                                    p95 = projs[min(len(projs) - 1, int(len(projs) * 0.95))]
+                                    est = min(max(p95, seg2_len * 0.45), seg2_len * 1.5)
+                                    p4 = p3 + prev_dir * est
+                                    fitted = True
+                        if not fitted:
+                            fb_dir = prev_dir if prev_dir.length > 1e-5 else Vector((1.0 if sd == ".L" else -1.0, 0.0, 0.0))
+                            p4 = p3 + fb_dir * max(0.012, seg2_len * 0.78)
                 else:
                     p3 = _tail(s2)
                     if tip_bn and tip_bn in mmd_bones:

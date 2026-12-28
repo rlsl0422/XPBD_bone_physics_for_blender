@@ -4,15 +4,24 @@
 
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B%20%7C%205.3-orange?logo=blender&logoColor=white)](https://www.blender.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.4-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
+[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.5-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
 
 > [!NOTE]
-> This is an early **Beta** release (`xpbd_bone_physics v1.4.0-beta.3` / `mmd_tools_lite v0.1.0-beta.3`). Bug reports and feedback are welcome on **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)**!
+> This is an early **Beta** release (`xpbd_bone_physics v1.4.0-beta.3` / `mmd_tools_lite v0.1.0-beta.4`). Bug reports and feedback are welcome on **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)**!
 
 Two companion Blender extensions designed to work seamlessly together:
 
 - **`XPBD Bone Physics`** (`v1.4.0-beta.3`) — High-performance C++17 SIMD (`AVX-512` / `AVX2` / `SSE4.2` / `Scalar`) XPBD bone physics & collision solver for hair, skirts, ribbons, ties, and accessories, with 3D gizmos, interactive soft grab, and keyframe baking. **Prebuilt Windows x64 DLL included.**
-- **`MMD Tools Lite`** (`v0.1.0-beta.3`) — Fast PMX/PMD importer with offline JP→EN translation, material merge/atlas optimization, Blender 5.3 Anime Lighting NPR shader (with EEVEE Toon fallback on 4.2–5.2), automated Rigify + Face Control Rig, and one-click XPBD Bone Physics setup & optimizer.
+- **`MMD Tools Lite`** (`v0.1.0-beta.4`) — Fast PMX/PMD importer with offline JP→EN translation, material merge/atlas optimization, Blender 5.3 Anime Lighting NPR shader (with EEVEE Toon fallback on 4.2–5.2), automated Rigify + Face Control Rig, and one-click XPBD Bone Physics setup & optimizer.
+
+---
+
+## What's New in Beta 5
+
+- **MMD Tools Lite `v0.1.0-beta.4`**
+  - Fixed PMX/PMD import bug where valid deforming bones lacking an explicit `displayConnection` (`-1` or `(0, 0, 0)`) — such as wrists, distal fingertips, terminal skirt bones, toes, and twist bones — kept a fake sky-pointing `+Z` tail. Added topological parent-before-child tail inference using fixed rotation axes (`mb.axis`), valid non-IK/finger-root children, parent-segment continuation (with floor flattening for toes), and weighted mesh 95th-percentile extent projection.
+  - Guarded PMX `localCoordinate` roll alignment against collinear axes (`|dot| >= 0.95`), added `mmd_has_explicit_tail`, and tightened `mmd_is_tip` so weighted terminal bones are never misclassified as dummy tip markers.
+  - Added defensive Rigify hand and distal fingertip tail direction guards so fingertips bend smoothly without sky-pointing kinks.
 
 ---
 
@@ -59,7 +68,7 @@ Two companion Blender extensions designed to work seamlessly together:
 ```text
 ├── releases/                 # Ready-to-install Blender extension ZIP packages
 │   ├── xpbd_bone_physics-1.4.0-beta.3-windows_x64.zip
-│   └── mmd_tools_lite-0.1.0-beta.3.zip
+│   └── mmd_tools_lite-0.1.0-beta.4.zip
 ├── addons/                   # Unpacked add-on sources (Windows x64 DLL included)
 │   ├── xpbd_bone_physics/
 │   └── mmd_tools_lite/
@@ -75,7 +84,7 @@ Two companion Blender extensions designed to work seamlessly together:
 
 1. Download both ZIP files from **[GitHub Releases](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)** (or [`releases/`](releases/) in this repo):
    - `xpbd_bone_physics-1.4.0-beta.3-windows_x64.zip`
-   - `mmd_tools_lite-0.1.0-beta.3.zip`
+   - `mmd_tools_lite-0.1.0-beta.4.zip`
 2. In Blender, go to **`Edit > Preferences > Get Extensions`**.
 3. Click the **`⌄`** dropdown menu in the top-right corner and choose **`Install from Disk...`** (or simply drag and drop each `.zip` file into the Blender window).
 4. Install **`XPBD Bone Physics` first**, then **`MMD Tools Lite`**, so the XPBD bridge activates immediately.

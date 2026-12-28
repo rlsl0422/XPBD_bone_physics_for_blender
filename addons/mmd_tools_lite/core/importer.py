@@ -146,12 +146,92 @@ def _create_armature(
         return Vector((0.0, 0.0, 0.0))
 
     min_len = max(0.005 * scale, 0.001)
+    n_bones = len(pmx_model.bones)
+    bone_heads = [_vec_xzy(mb.location) * scale for mb in pmx_model.bones]
+
+    # Build child lists & topological parent-before-child order so parent tails resolve before leaves
+    children_by_idx: list[list[int]] = [[] for _ in range(n_bones)]
+    roots: list[int] = []
+    for i, mb in enumerate(pmx_model.bones):
+        if 0 <= mb.parent < n_bones and mb.parent != i:
+            children_by_idx[mb.parent].append(i)
+        else:
+            roots.append(i)
+    topo_order: list[int] = []
+    visited_b = [False] * n_bones
+    q = list(roots)
+    qi = 0
+    while qi < len(q):
+        cur = q[qi]
+        qi += 1
+        if visited_b[cur]:
+            continue
+        visited_b[cur] = True
+        topo_order.append(cur)
+        for ch in children_by_idx[cur]:
+            if not visited_b[ch]:
+                q.append(ch)
+    for i in range(n_bones):
+        if not visited_b[i]:
+            topo_order.append(i)
+
+    # Identify bones that lack an explicit valid PMX displayConnection
+    has_explicit_tail = [False] * n_bones
+    for i, mb in enumerate(pmx_model.bones):
+        dc = mb.displayConnection
+        if isinstance(dc, int):
+            if 0 <= dc < n_bones and (bone_heads[dc] - bone_heads[i]).length >= min_len:
+                has_explicit_tail[i] = True
+        elif isinstance(dc, (tuple, list)) and len(dc) >= 3:
+            if (_vec_xzy(dc) * scale).length >= min_len:
+                has_explicit_tail[i] = True
+
+    # Single-pass weighted vertex collection for tail inference & accurate mmd_is_tip
+    need_infer_idxs = {i for i in range(n_bones) if not has_explicit_tail[i]}
+    bone_verts: dict[int, list[Vector]] = {i: [] for i in need_infer_idxs}
+    vert_counts = [0] * n_bones
+    for v in pmx_model.vertices:
+        w = v.weight
+        if w is None:
+            continue
+        pairs: list[tuple[int, float]] = []
+        if w.type == 0:
+            pairs.append((int(w.bones[0]), 1.0))
+        elif w.type in (1, 3):
+            w0 = float(w.weights[0]) if w.type == 1 else float(w.weights.weight)
+            pairs.append((int(w.bones[0]), w0))
+            pairs.append((int(w.bones[1]), 1.0 - w0))
+        else:
+            for bi, wv in zip(w.bones, w.weights):
+                pairs.append((int(bi), float(wv)))
+        v_bl: Vector | None = None
+        for bi, wv in pairs:
+            if 0 <= bi < n_bones and wv > 1e-5:
+                vert_counts[bi] += 1
+                if bi in need_infer_idxs and wv > 0.25:
+                    if v_bl is None:
+                        v_bl = _vec_xzy(v.co) * scale
+                    bone_verts[bi].append(v_bl)
+
+    def _is_dummy_child(ci: int) -> bool:
+        cmb = pmx_model.bones[ci]
+        cname = bone_names[ci]
+        cjp = cmb.name or ""
+        return (
+            cmb.isIK
+            or cname.endswith("_Tip")
+            or ("先" in cjp and vert_counts[ci] == 0)
+            or ("ダミー" in cjp)
+            or ("dummy" in cname.lower())
+        )
+
+    is_tip_flags = [False] * n_bones
     bpy.ops.object.mode_set(mode="EDIT")
     edit_bones: list[bpy.types.EditBone] = []
     try:
         for i, mb in enumerate(pmx_model.bones):
             eb = arm_data.edit_bones.new(bone_names[i])
-            eb.head = _vec_xzy(mb.location) * scale
+            eb.head = bone_heads[i].copy()
             eb.tail = eb.head + Vector((0.0, 0.0, max(min_len * 4.0, 0.01)))
             eb["mmd_name_j"] = mb.name
             eb["mmd_name_e"] = mb.name_e
@@ -160,41 +240,175 @@ def _create_armature(
             eb["mmd_visible"] = bool(mb.visible)
             eb["mmd_is_controllable"] = bool(mb.isControllable)
             eb["mmd_is_ik"] = bool(mb.isIK)
-            eb["mmd_is_tip"] = bool(mb.displayConnection in (-1, (0.0, 0.0, 0.0), [0.0, 0.0, 0.0]))
+            eb["mmd_has_explicit_tail"] = bool(has_explicit_tail[i])
+            eb["mmd_is_tip"] = False
             eb["mmd_vert_count"] = 0
             edit_bones.append(eb)
             # Capture exact Blender-assigned name (guaranteed sync)
             bone_names[i] = eb.name
 
         for i, (eb, mb) in enumerate(zip(edit_bones, pmx_model.bones)):
-            if 0 <= mb.parent < len(edit_bones) and mb.parent != i:
+            if 0 <= mb.parent < n_bones and mb.parent != i:
                 eb.parent = edit_bones[mb.parent]
                 eb.use_connect = False
 
-        for eb, mb in zip(edit_bones, pmx_model.bones):
-            if isinstance(mb.displayConnection, int):
-                if 0 <= mb.displayConnection < len(edit_bones):
-                    target_head = edit_bones[mb.displayConnection].head
-                    if (target_head - eb.head).length >= min_len:
-                        eb.tail = target_head.copy()
-            elif mb.displayConnection is not None:
-                off = _vec_xzy(mb.displayConnection) * scale
-                if off.length >= min_len:
-                    eb.tail = eb.head + off
+        # Pass 1: Explicit PMX displayConnection tails
+        for i, (eb, mb) in enumerate(zip(edit_bones, pmx_model.bones)):
+            if not has_explicit_tail[i]:
+                continue
+            dc = mb.displayConnection
+            if isinstance(dc, int):
+                eb.tail = edit_bones[dc].head.copy()
+            else:
+                eb.tail = eb.head + _vec_xzy(dc) * scale
 
-            if eb.length < min_len:
-                if mb.axis is not None:
-                    ax = _vec_xzy(mb.axis)
-                    if ax.length > 1e-6:
-                        eb.tail = eb.head + ax.normalized() * max(min_len * 4.0, 0.015)
-                if eb.length < min_len:
-                    eb.tail = eb.head + Vector((0.0, 0.0, max(min_len * 4.0, 0.015)))
+        # Pass 2: Smart tail inference (parents before children) for missing/zero displayConnection
+        for i in topo_order:
+            eb = edit_bones[i]
+            mb = pmx_model.bones[i]
+            if has_explicit_tail[i]:
+                continue
 
-            # Apply PMX local coordinate roll if valid
-            if mb.localCoordinate is not None:
+            inferred = False
+
+            # 2a. Fixed rotation axis (e.g. twist bones like 腕捩, 手捩)
+            if mb.axis is not None:
+                ax = _vec_xzy(mb.axis)
+                if ax.length > 1e-6:
+                    ax_u = ax.normalized()
+                    non_ik_chs = [
+                        c for c in children_by_idx[i]
+                        if (not pmx_model.bones[c].isIK) and (edit_bones[c].head - eb.head).length >= min_len
+                    ]
+                    if non_ik_chs:
+                        ch_v = edit_bones[non_ik_chs[0]].head - eb.head
+                        if ch_v.dot(ax_u) < 0.0:
+                            ax_u = -ax_u
+                        ax_len = max(min_len * 4.0, min(0.12, ch_v.length))
+                    else:
+                        ax_len = max(min_len * 4.0, 0.025)
+                    eb.tail = eb.head + ax_u * ax_len
+                    inferred = True
+
+            # 2b. Valid non-IK children (e.g. 左手首, 左足D/ひざD/足首D, 左目戻, 口)
+            if not inferred:
+                valid_chs = [
+                    c for c in children_by_idx[i]
+                    if (not pmx_model.bones[c].isIK) and (edit_bones[c].head - eb.head).length >= min_len
+                ]
+                non_dummy = [c for c in valid_chs if not _is_dummy_child(c)]
+                if non_dummy:
+                    valid_chs = non_dummy
+
+                if bone_roles[i] == "hand" and valid_chs:
+                    f_roots = [
+                        c for c in valid_chs
+                        if (bone_roles[c] or "").startswith(("index_", "middle_", "ring_", "pinky_"))
+                    ]
+                    mid_root = next(
+                        (c for c in f_roots if (bone_roles[c] or "") in ("middle_01", "middle_00")),
+                        None,
+                    )
+                    if mid_root is not None:
+                        eb.tail = edit_bones[mid_root].head.copy()
+                        inferred = True
+                    elif f_roots:
+                        avg_f = sum((edit_bones[c].head for c in f_roots), Vector((0.0, 0.0, 0.0))) / len(f_roots)
+                        if (avg_f - eb.head).length >= min_len:
+                            eb.tail = avg_f
+                            inferred = True
+
+                if not inferred and valid_chs:
+                    if len(valid_chs) == 1:
+                        eb.tail = edit_bones[valid_chs[0]].head.copy()
+                        inferred = True
+                    else:
+                        chain_chs = [c for c in valid_chs if len(children_by_idx[c]) > 0]
+                        if len(chain_chs) == 1:
+                            eb.tail = edit_bones[chain_chs[0]].head.copy()
+                            inferred = True
+                        else:
+                            avg_h = sum((edit_bones[c].head for c in valid_chs), Vector((0.0, 0.0, 0.0))) / len(valid_chs)
+                            if (avg_h - eb.head).length >= min_len:
+                                if eb.parent is not None and (eb.head - eb.parent.head).length >= min_len:
+                                    p_dir = (eb.head - eb.parent.head).normalized()
+                                    if (avg_h - eb.head).dot(p_dir) < 0.0:
+                                        best_c = max(valid_chs, key=lambda c: (edit_bones[c].head - eb.head).normalized().dot(p_dir))
+                                        eb.tail = edit_bones[best_c].head.copy()
+                                    else:
+                                        eb.tail = avg_h
+                                else:
+                                    eb.tail = avg_h
+                                inferred = True
+
+            # 2c. Terminal/leaf continuation along parent segment + weighted mesh projection
+            if not inferred:
+                dir_u: Vector | None = None
+                ref_len = 0.0
+                if eb.parent is not None:
+                    p_vec = eb.head - eb.parent.head
+                    if p_vec.length >= min_len:
+                        dir_u = p_vec.normalized()
+                        ref_len = p_vec.length
+                    elif (eb.parent.tail - eb.parent.head).length >= min_len:
+                        pt_vec = eb.parent.tail - eb.parent.head
+                        dir_u = pt_vec.normalized()
+                        ref_len = pt_vec.length
+                    else:
+                        anc = eb.parent.parent
+                        for _ in range(3):
+                            if anc is None:
+                                break
+                            av = eb.head - anc.head
+                            if av.length >= min_len:
+                                dir_u = av.normalized()
+                                ref_len = av.length
+                                break
+                            anc = anc.parent
+
+                if dir_u is not None and (bone_roles[i] or "") in ("toe", "toe_ex") and dir_u.z < -0.35:
+                    flat = Vector((dir_u.x, dir_u.y, 0.0))
+                    dir_u = flat.normalized() if flat.length > 1e-4 else Vector((0.0, -1.0, 0.0))
+
+                if dir_u is not None:
+                    is_unweighted_marker = vert_counts[i] == 0 and (
+                        mb.name.endswith("先") or bone_names[i].endswith("_Tip") or not bool(mb.visible)
+                    )
+                    if is_unweighted_marker:
+                        est_len = min(0.015, max(min_len * 4.0, ref_len * 0.45))
+                    else:
+                        est_len = max(min_len * 4.0, min(0.15, ref_len * 0.78))
+                        bvs = bone_verts.get(i)
+                        if bvs and len(bvs) >= 4:
+                            pos_projs = sorted(d for co in bvs if (d := (co - eb.head).dot(dir_u)) > min_len)
+                            if pos_projs:
+                                p95 = pos_projs[min(len(pos_projs) - 1, int(len(pos_projs) * 0.95))]
+                                if p95 >= max(min_len * 2.0, ref_len * 0.25):
+                                    est_len = min(max(p95, ref_len * 0.35), max(ref_len * 1.8, 0.06))
+                    eb.tail = eb.head + dir_u * est_len
+                    inferred = True
+
+            # 2d. Final orphan fallback
+            if not inferred:
+                eb.tail = eb.head + Vector((0.0, 0.0, max(min_len * 4.0, 0.015)))
+
+        # Compute accurate mmd_is_tip & safe PMX localCoordinate roll alignment
+        for i, (eb, mb) in enumerate(zip(edit_bones, pmx_model.bones)):
+            is_tip_flags[i] = bool(
+                (not has_explicit_tail[i])
+                and (len(children_by_idx[i]) == 0)
+                and (vert_counts[i] == 0 or mb.name.endswith("先") or bone_names[i].endswith("_Tip"))
+            )
+            eb["mmd_is_tip"] = is_tip_flags[i]
+
+            if mb.localCoordinate is not None and (eb.tail - eb.head).length > 1e-6:
+                y_ax = (eb.tail - eb.head).normalized()
                 try:
+                    z_ax = _vec_xzy(mb.localCoordinate.z_axis)
                     x_ax = _vec_xzy(mb.localCoordinate.x_axis)
-                    if x_ax.length > 1e-6:
+                    if z_ax.length > 1e-6 and abs(y_ax.dot(z_ax.normalized())) < 0.95:
+                        eb.align_roll(z_ax.normalized())
+                    elif x_ax.length > 1e-6 and abs(y_ax.dot(x_ax.normalized())) < 0.95:
                         eb.align_roll(x_ax.normalized())
                 except Exception:
                     pass
@@ -212,7 +426,8 @@ def _create_armature(
             b["mmd_visible"] = bool(mb.visible)
             b["mmd_is_controllable"] = bool(mb.isControllable)
             b["mmd_is_ik"] = bool(mb.isIK)
-            b["mmd_is_tip"] = bool(mb.displayConnection in (-1, (0.0, 0.0, 0.0), [0.0, 0.0, 0.0]))
+            b["mmd_has_explicit_tail"] = bool(has_explicit_tail[i])
+            b["mmd_is_tip"] = bool(is_tip_flags[i])
             b["mmd_vert_count"] = 0
             if mb.hasAdditionalRotate and mb.additionalTransform:
                 src_idx, add_fac = mb.additionalTransform
