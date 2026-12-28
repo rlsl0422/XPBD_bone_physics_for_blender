@@ -7,7 +7,7 @@ import bpy
 from bpy.types import Panel
 
 from .. import xpbd_optimizer
-from ..core import xpbd_bridge
+from ..core import finger_tools, xpbd_bridge
 from ..operators.pipeline_ops import resolve_mmd_lite_pair
 
 
@@ -102,6 +102,51 @@ class MMDLITE_PT_main_panel(Panel):
             fb_pb = arm.pose.bones["CTRL_FaceBoard_Root"]
             if "follow_head" in fb_pb:
                 rig_box.prop(fb_pb, '["follow_head"]', text="Face Board Follow Head", slider=True)
+
+        # 3b. Finger Quick-Fix Tools (shown when Rigify finger bones exist)
+        if arm is not None and finger_tools.has_rigify_fingers(arm):
+            f_box = layout.box()
+            hdr = f_box.row(align=True)
+            icon = "TRIA_DOWN" if s.finger_tools_expanded else "TRIA_RIGHT"
+            hdr.prop(s, "finger_tools_expanded", text="Finger Quick-Fix", icon=icon, emboss=False)
+            if s.finger_tools_expanded:
+                row_cfg = f_box.row(align=True)
+                row_cfg.prop(s, "finger_tool_scope", text="")
+                row_cfg.prop(s, "finger_tool_mirror", text="Mirror", toggle=True)
+
+                row_prev = f_box.row(align=True)
+                op_curl = row_prev.operator("mmd_lite.finger_test_curl", text="Test Curl", icon="MOD_SIMPLEDEFORM")
+                op_curl.reset_only = False
+                op_rst = row_prev.operator("mmd_lite.finger_test_curl", text="Reset", icon="LOOP_BACK")
+                op_rst.reset_only = True
+
+                # Bend direction (Roll)
+                f_box.label(text="Bend Direction (Curl Roll)", icon="ORIENTATION_GIMBAL")
+                row_r1 = f_box.row(align=True)
+                op = row_r1.operator("mmd_lite.finger_roll", text="Flip 180°", icon="FILE_REFRESH")
+                op.angle_deg = 180.0
+                op.auto_palm = False
+                op = row_r1.operator("mmd_lite.finger_roll", text="Auto Palm", icon="HAND")
+                op.auto_palm = True
+
+                row_r2 = f_box.row(align=True)
+                for deg, lbl in ((-90.0, "-90°"), (-15.0, "-15°"), (15.0, "+15°"), (90.0, "+90°")):
+                    op = row_r2.operator("mmd_lite.finger_roll", text=lbl)
+                    op.angle_deg = deg
+                    op.auto_palm = False
+
+                # Phalanx shift & manual joint refit
+                f_box.label(text="Phalanx Shift & Joints", icon="BONE_DATA")
+                row_sh = f_box.row(align=True)
+                op = row_sh.operator("mmd_lite.finger_shift_phalanx", text="← Inward", icon="BACK")
+                op.direction = -1
+                op = row_sh.operator("mmd_lite.finger_shift_phalanx", text="Outward →", icon="FORWARD")
+                op.direction = 1
+                row_sh.prop(s, "finger_tool_reweight", text="W", toggle=True)
+
+                row_ed = f_box.row(align=True)
+                row_ed.operator("mmd_lite.finger_edit_joints", text="Edit Joints", icon="EDITMODE_HLT")
+                row_ed.operator("mmd_lite.finger_sync_joints", text="Sync Joints", icon="CHECKMARK")
 
         # 4. XPBD Bone Physics Bridge
         xp_box = layout.box()

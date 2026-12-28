@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import math
+import zlib
 from typing import Any
 
 import addon_utils
@@ -118,6 +120,115 @@ def _ensure_pole_bend(a: Vector, b: Vector, c: Vector, bend_dir: Vector, min_off
     if off.dot(b_dir) < min_offset:
         return proj + b_dir * min_offset
     return b
+
+
+_PALM_MAP: tuple[tuple[str, str], ...] = (
+    ("f_index", "palm.01"),
+    ("f_middle", "palm.02"),
+    ("f_ring", "palm.03"),
+    ("f_pinky", "palm.04"),
+)
+
+
+def compute_hand_palm_normal(side: str, finger_pts: dict[str, Vector]) -> Vector:
+    """Compute anatomical palm-inward normal (+Z curl target for Rigify super_finger) for a hand."""
+    p_idx1 = finger_pts.get("f_index.01")
+    p_pnk1 = finger_pts.get("f_pinky.01")
+    p_rng1 = finger_pts.get("f_ring.01")
+    p_mid1 = finger_pts.get("f_middle.01")
+    p_mid2 = finger_pts.get("f_middle.02")
+
+    p_front = p_idx1 if p_idx1 is not None else p_mid1
+    p_back = p_pnk1 if p_pnk1 is not None else p_rng1
+    v_along: Vector | None = None
+    for a_k, b_k in (("f_middle.01", "f_middle.02"), ("f_index.01", "f_index.02"), ("f_ring.01", "f_ring.02"), ("f_pinky.01", "f_pinky.02")):
+        pa, pb = finger_pts.get(a_k), finger_pts.get(b_k)
+        if pa is not None and pb is not None and (pb - pa).length > 1e-4:
+            v_along = (pb - pa).normalized()
+            break
+
+    if p_front is not None and p_back is not None and v_along is not None:
+        v_across = p_front - p_back
+        if v_across.length > 1e-4:
+            n = v_along.cross(v_across) if side == ".L" else v_across.cross(v_along)
+            if n.length > 1e-5:
+                return n.normalized()
+
+    return Vector((0.0, 0.0, -1.0))
+
+
+def compute_thumb_curl_dir(finger_pts: dict[str, Vector], palm_normal: Vector) -> Vector:
+    """Compute thumb inward curl direction (+Z target) curling across palm like stock Rigify."""
+    t1 = finger_pts.get("thumb.01")
+    target = finger_pts.get("f_pinky.01") or finger_pts.get("f_ring.01") or finger_pts.get("f_middle.01")
+    if t1 is not None and target is not None and (target - t1).length > 1e-4:
+        across = (target - t1).normalized()
+        vec = across * 0.85 + palm_normal * 0.45
+        if vec.length > 1e-5:
+            return vec.normalized()
+    return (Vector((0.0, 0.85, 0.0)) + palm_normal * 0.52).normalized()
+
+
+def _capture_finger_source_snapshot(
+    arm_obj: bpy.types.Object,
+    mesh_obj: bpy.types.Object,
+    cls: SkeletonClassification,
+) -> str:
+    """Capture compact zlib+base64 snapshot of original PMX finger chains and vertex weights for lossless shifting."""
+    if not cls.finger_chains:
+        return ""
+
+    orig_bones = arm_obj.data.bones
+    vg_by_name = {g.name: g.index for g in mesh_obj.vertex_groups}
+    needed_vg_idxs: dict[int, str] = {}
+    for info in cls.finger_chains.values():
+        for bn in info.get("chain", []):
+            vi = vg_by_name.get(bn)
+            if vi is not None:
+                needed_vg_idxs[vi] = bn
+
+    weights_by_bone: dict[str, list[list[float | int]]] = {bn: [] for bn in needed_vg_idxs.values()}
+    if needed_vg_idxs:
+        for v in mesh_obj.data.vertices:
+            vidx = v.index
+            for g in v.groups:
+                bname = needed_vg_idxs.get(g.group)
+                if bname is not None and g.weight > 1e-4:
+                    weights_by_bone[bname].append([vidx, round(float(g.weight), 4)])
+
+    snapshot: dict[str, Any] = {}
+    for fkey, info in cls.finger_chains.items():
+        chain_names = list(info.get("chain", []))
+        tip_name = info.get("tip")
+        chain_items: list[dict[str, Any]] = []
+        for bn in chain_names:
+            ob = orig_bones.get(bn)
+            if ob is None:
+                continue
+            chain_items.append(
+                {
+                    "name": bn,
+                    "head": [round(float(x), 6) for x in ob.head_local],
+                    "tail": [round(float(x), 6) for x in ob.tail_local],
+                    "weights": weights_by_bone.get(bn, []),
+                }
+            )
+        tip_pos = None
+        if tip_name and tip_name in orig_bones:
+            tb = orig_bones[tip_name]
+            tip_pos = [round(float(x), 6) for x in tb.head_local]
+        if len(chain_items) >= 2:
+            snapshot[fkey] = {
+                "window_start": int(info.get("window_start", 0)),
+                "palm_slot": info.get("palm_slot"),
+                "tip_pos": tip_pos,
+                "chain": chain_items,
+            }
+
+    if not snapshot:
+        return ""
+    raw = json.dumps(snapshot, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    return base64.b64encode(zlib.compress(raw, level=6)).decode("ascii")
 
 
 def _remove_bone_subtree(edit_bones, root_name: str) -> None:
@@ -276,27 +387,40 @@ def _create_fitted_metarig(
                     heel_eb.tail = ht
 
             # --- Fingers & Palms ---
-            palm_map = [
-                ("f_index", "palm.01"),
-                ("f_middle", "palm.02"),
-                ("f_ring", "palm.03"),
-                ("f_pinky", "palm.04"),
-            ]
+            hand_pts: dict[str, Vector] = {}
+            for fn in ("thumb", "f_index", "f_middle", "f_ring", "f_pinky"):
+                for si in ("01", "02"):
+                    sl = f"{fn}.{si}{sd}"
+                    if sl in cls.core_slots:
+                        hand_pts[f"{fn}.{si}"] = _head(sl)
+            palm_normal = compute_hand_palm_normal(sd, hand_pts)
+            thumb_curl_dir = compute_thumb_curl_dir(hand_pts, palm_normal)
+
             for fn in ("thumb", "f_index", "f_middle", "f_ring", "f_pinky"):
                 s1, s2, s3 = f"{fn}.01{sd}", f"{fn}.02{sd}", f"{fn}.03{sd}"
                 if s1 not in cls.core_slots or s2 not in cls.core_slots:
                     continue
                 p1 = _head(s1)
                 p2 = _head(s2)
+                tip_bn = cls.finger_chains.get(f"{fn}{sd}", {}).get("tip")
                 if s3 in cls.core_slots:
                     p3 = _head(s3)
                     p4 = _tail(s3)
+                    if (p4 - p3).length < 0.008 and tip_bn and tip_bn in mmd_bones:
+                        tp = mmd_bones[tip_bn].head_local.copy()
+                        if (tp - p3).length >= 0.006:
+                            p4 = tp
                     if (p4 - p3).length < 0.008:
                         p4 = p3 + (p3 - p2).normalized() * max(0.012, (p3 - p2).length * 0.75)
                 else:
                     p3 = _tail(s2)
+                    if tip_bn and tip_bn in mmd_bones:
+                        tp = mmd_bones[tip_bn].head_local.copy()
+                        if (tp - p2).length >= 0.008:
+                            p3 = tp
                     p4 = p3 + (p3 - p2).normalized() * max(0.012, (p3 - p2).length * 0.75)
 
+                curl_z = thumb_curl_dir if fn == "thumb" else palm_normal
                 for eb_n, bh, bt in (
                     (s1, p1, p2),
                     (s2, p2, p3),
@@ -306,18 +430,27 @@ def _create_fitted_metarig(
                     if feb is not None:
                         feb.head = bh
                         feb.tail = bt if (bt - bh).length > 0.002 else (bh + Vector((0.0, -0.01, 0.0)))
-                        # Clean curl roll
+                        # Rigify super_finger curls +Y toward +Z on +X rotation -> +Z must point INTO the palm!
                         try:
-                            feb.align_roll(Vector((0.0, 0.0, 1.0)))
+                            feb.align_roll(curl_z)
                         except Exception:
                             pass
 
-            for fn, palm_prefix in palm_map:
+            for fn, palm_prefix in _PALM_MAP:
                 peb = ebs.get(f"{palm_prefix}{sd}")
                 s1 = f"{fn}.01{sd}"
+                pslot = f"{palm_prefix}{sd}"
                 if peb is not None and s1 in cls.core_slots and ha_slot in cls.core_slots:
-                    peb.head = _head(ha_slot).lerp(_head(s1), 0.35)
-                    peb.tail = _head(s1)
+                    p_tail = _head(s1)
+                    if pslot in cls.core_slots and (p_tail - _head(pslot)).length > 0.005:
+                        peb.head = _head(pslot)
+                    else:
+                        peb.head = _head(ha_slot).lerp(p_tail, 0.35)
+                    peb.tail = p_tail
+                    try:
+                        peb.align_roll(palm_normal)
+                    except Exception:
+                        pass
 
     finally:
         bpy.ops.object.mode_set(mode="OBJECT")
@@ -651,6 +784,9 @@ def convert_to_rigify(
             full_bone_remap[bname] = targets[0][0]
     full_bone_remap.update(eye_and_phys_remap)
 
+    # Capture compact original finger chain snapshot BEFORE clearing original vertex groups
+    finger_source_b64 = _capture_finger_source_snapshot(arm_obj, mesh_obj, cls)
+
     # Remap vertex weights on mesh
     _remap_mesh_weights(mesh_obj, rig_obj, cls.weight_merge_plan, eye_and_phys_remap)
 
@@ -705,6 +841,7 @@ def convert_to_rigify(
         dst.materials_json = src_meta.materials_json
         dst.morphs_json = morphs_json
         dst.physics_json = remapped_phys_json
+        dst.finger_source_b64 = finger_source_b64 if obj == rig_obj else ""
 
     # Cleanup or hide metarig & original armature
     if keep_metarig:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -25,6 +26,8 @@ class SkeletonClassification:
     eye_return_bones: dict[str, tuple[str, float]] = field(default_factory=dict)
     # physics/junk bones intentionally excluded from PHYSICS_SECONDARY (counterweights, invisible 0-vert tips, IK)
     excluded_physics_bones: set[str] = field(default_factory=set)
+    # per-finger original chain info: 'f_index.L' -> {'chain': [...], 'window_start': int, 'palm_slot': str|None, 'tip': str|None}
+    finger_chains: dict[str, dict[str, Any]] = field(default_factory=dict)
     has_physics_breasts: bool = False
 
 
@@ -54,9 +57,27 @@ _SLOT_TO_DEF: dict[str, str] = {
 }
 
 for _side in (".L", ".R"):
+    for _pi in ("01", "02", "03", "04"):
+        _SLOT_TO_DEF[f"palm.{_pi}{_side}"] = f"DEF-palm.{_pi}{_side}"
     for _fn in ("thumb", "f_index", "f_middle", "f_ring", "f_pinky"):
         for _si in ("01", "02", "03"):
             _SLOT_TO_DEF[f"{_fn}.{_si}{_side}"] = f"DEF-{_fn}.{_si}{_side}"
+
+_FINGER_ROLES: set[str] = {
+    "thumb_01", "thumb_02", "thumb_03", "thumb_04",
+    "index_00", "index_01", "index_02", "index_03",
+    "middle_00", "middle_01", "middle_02", "middle_03",
+    "ring_00", "ring_01", "ring_02", "ring_03",
+    "pinky_00", "pinky_01", "pinky_02", "pinky_03",
+}
+
+_FINGER_SPECS: tuple[tuple[str, str | None, tuple[str, str, str, str], tuple[str, ...]], ...] = (
+    ("thumb", None, ("thumb_01", "thumb_02", "thumb_03", "thumb_04"), ("thumb", "親指")),
+    ("f_index", "palm.01", ("index_00", "index_01", "index_02", "index_03"), ("index", "人指", "人差指", "人差し指")),
+    ("f_middle", "palm.02", ("middle_00", "middle_01", "middle_02", "middle_03"), ("middle", "中指")),
+    ("f_ring", "palm.03", ("ring_00", "ring_01", "ring_02", "ring_03"), ("ring", "薬指")),
+    ("f_pinky", "palm.04", ("pinky_00", "pinky_01", "pinky_02", "pinky_03"), ("pinky", "小指")),
+)
 
 _ROLE_TO_SLOT: dict[str, str] = {
     "pelvis": "pelvis",
@@ -77,21 +98,6 @@ _ROLE_TO_SLOT: dict[str, str] = {
     "foot_d": "foot",
     "toe": "toe",
     "toe_ex": "toe",
-    "thumb_01": "thumb.01",
-    "thumb_02": "thumb.02",
-    "thumb_03": "thumb.03",
-    "index_01": "f_index.01",
-    "index_02": "f_index.02",
-    "index_03": "f_index.03",
-    "middle_01": "f_middle.01",
-    "middle_02": "f_middle.02",
-    "middle_03": "f_middle.03",
-    "ring_01": "f_ring.01",
-    "ring_02": "f_ring.02",
-    "ring_03": "f_ring.03",
-    "pinky_01": "f_pinky.01",
-    "pinky_02": "f_pinky.02",
-    "pinky_03": "f_pinky.03",
 }
 
 
@@ -177,6 +183,130 @@ def _proj_t(p, a, b) -> float:
     return max(0.0, min(1.0, t))
 
 
+def _resolve_finger_chains(
+    bones_info: list[dict[str, Any]],
+    by_name: dict[str, dict[str, Any]],
+    children_map: dict[str, list[str]],
+    res: SkeletonClassification,
+) -> None:
+    """Resolve 0-indexed, 1-indexed, and 4-bone metacarpal finger chains cleanly onto Rigify slots."""
+    for sd in (".L", ".R"):
+        for fn, palm_slot, roles_4, kw_prefixes in _FINGER_SPECS:
+            role_to_idx = {r: i for i, r in enumerate(roles_4)}
+            found: dict[int, str] = {}
+
+            # 1) Primary match via mmd_role
+            for b in bones_info:
+                if bool(b.get("mmd_is_ik", False)):
+                    continue
+                role = b.get("mmd_role", "") or ""
+                if role not in role_to_idx:
+                    continue
+                if _side_of(b) != sd:
+                    continue
+                idx = role_to_idx[role]
+                if idx not in found:
+                    found[idx] = b["name"]
+
+            # 2) Fallback match via name regex for non-standard finger naming (e.g. Index0..2, Thumb1..3)
+            if len(found) < 2:
+                pats = [
+                    re.compile(rf"^(?:left|right|[lr][_\-\s])?{re.escape(kw)}[_\-\s]?0?([0-3])(?:[._\-\s]?[lr])?$", re.IGNORECASE)
+                    for kw in kw_prefixes
+                ]
+                for b in bones_info:
+                    if bool(b.get("mmd_is_ik", False)):
+                        continue
+                    role = b.get("mmd_role", "") or ""
+                    if role in ("helper", "ik") or _side_of(b) != sd:
+                        continue
+                    bn = b["name"]
+                    jp = (b.get("mmd_name_j", "") or "").translate(str.maketrans("０１２３", "0123"))
+                    if any(k in bn.lower() or k in jp for k in ("tip", "先", "ik")):
+                        continue
+                    for pat in pats:
+                        m = pat.match(bn) or pat.match(jp)
+                        if m:
+                            idx = int(m.group(1))
+                            # For thumb, indices 0..3 map directly to 0..3; for 4-fingers 0..3 map directly to 0..3
+                            if idx not in found:
+                                found[idx] = bn
+                            break
+
+            if len(found) < 2:
+                continue
+
+            ordered_idxs = sorted(found.keys())
+            chain: list[str] = [found[i] for i in ordered_idxs]
+            last_bn = chain[-1]
+
+            # Detect optional distal tip child bone (*_Tip / *先 / leaf marker)
+            tip_name: str | None = None
+            for ch in children_map.get(last_bn, []):
+                cb = by_name[ch]
+                cjp = cb.get("mmd_name_j", "") or ""
+                if ch.endswith("_Tip") or "先" in cjp or bool(cb.get("mmd_is_tip", False)):
+                    tip_name = ch
+                    break
+
+            # Determine which 3 bones occupy (.01, .02, .03) and optional palm.0X
+            window_start = 0
+            palm_bn: str | None = None
+
+            if palm_slot is not None:
+                # 4-finger (index, middle, ring, pinky)
+                if 0 in found and 1 in found and 2 in found and 3 not in found:
+                    # 0-indexed 3-bone finger (e.g. 人指0, 1, 2) -> (.01, .02, .03)
+                    slots_assign = [found[0], found[1], found[2]]
+                    window_start = 0
+                elif 0 in found and 1 in found and 2 in found and 3 in found:
+                    # 4-bone finger with metacarpal 0 (e.g. 赤井はあと 小指0..3) -> 0: palm.0X, 1..3: .01..03
+                    palm_bn = found[0]
+                    slots_assign = [found[1], found[2], found[3]]
+                    window_start = 1
+                else:
+                    # Standard 1..3 (or 2-bone partial)
+                    core_idxs = [i for i in ordered_idxs if i >= 1]
+                    if len(core_idxs) >= 2:
+                        slots_assign = [found[i] for i in core_idxs[:3]]
+                        window_start = ordered_idxs.index(core_idxs[0])
+                        if window_start > 0:
+                            palm_bn = chain[window_start - 1]
+                    else:
+                        slots_assign = chain[:3]
+                        window_start = 0
+            else:
+                # Thumb
+                if 1 in found and 2 in found and 3 in found and 0 not in found:
+                    # 1-indexed thumb (e.g. 親指1, 2, 3) -> (.01, .02, .03)
+                    slots_assign = [found[1], found[2], found[3]]
+                    window_start = 0
+                elif 0 in found and 1 in found and 2 in found and 3 in found:
+                    vc0 = by_name[found[0]].get("mmd_vert_count")
+                    vc3 = by_name[found[3]].get("mmd_vert_count")
+                    if (vc0 is not None and int(vc0) == 0) and (vc3 is not None and int(vc3) > 0):
+                        slots_assign = [found[1], found[2], found[3]]
+                        window_start = 1
+                    else:
+                        slots_assign = [found[0], found[1], found[2]]
+                        window_start = 0
+                else:
+                    slots_assign = chain[:3]
+                    window_start = 0
+
+            if palm_bn is not None and palm_slot is not None:
+                res.core_slots[f"{palm_slot}{sd}"] = palm_bn
+            for si, bn in enumerate(slots_assign[:3], start=1):
+                res.core_slots[f"{fn}.0{si}{sd}"] = bn
+
+            res.finger_chains[f"{fn}{sd}"] = {
+                "chain": chain,
+                "window_start": window_start,
+                "palm_slot": palm_slot,
+                "tip": tip_name,
+            }
+
+
 def classify_skeleton(
     bones_info: list[dict[str, Any]],
     physics_dict: dict[str, Any] | None = None,
@@ -203,7 +333,7 @@ def classify_skeleton(
     for b in bones_info:
         name = b["name"]
         role = b.get("mmd_role", "") or ""
-        if role in ("helper", "ik", "root", "center", "groove", "waist", "secondary_parent"):
+        if role in ("helper", "ik", "root", "center", "groove", "waist", "secondary_parent") or role in _FINGER_ROLES:
             continue
         if role == "eye":
             sd = _side_of(b)
@@ -231,6 +361,9 @@ def classify_skeleton(
                         res.core_slots[slot] = name
                     elif not is_d and by_name[res.core_slots[slot]].get("mmd_role", "").endswith("_d"):
                         res.core_slots[slot] = name
+
+    # 2a. Resolve finger & palm chains (handles 0-indexed, 1-indexed, and 4-bone metacarpal chains)
+    _resolve_finger_chains(bones_info, by_name, children_map, res)
 
     core_name_set = set(res.core_slots.values())
     eye_name_set = set(res.eye_bones.values())

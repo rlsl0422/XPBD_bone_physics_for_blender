@@ -4,15 +4,24 @@
 
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B%20%7C%205.3-orange?logo=blender&logoColor=white)](https://www.blender.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.3-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
+[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.4-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
 
 > [!NOTE]
-> 본 배포본은 초기 **베타(Beta)** 버전입니다 (`xpbd_bone_physics v1.4.0-beta.3` / `mmd_tools_lite v0.1.0-beta.2`). 버그 제보 및 피드백은 **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)** 에 남겨주세요!
+> 본 배포본은 초기 **베타(Beta)** 버전입니다 (`xpbd_bone_physics v1.4.0-beta.3` / `mmd_tools_lite v0.1.0-beta.3`). 버그 제보 및 피드백은 **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)** 에 남겨주세요!
 
 함께 연동되도록 설계된 두 개의 Blender 익스텐션입니다:
 
 - **`XPBD Bone Physics`** (`v1.4.0-beta.3`) — 머리카락, 치마, 리본, 넥타이, 액세서리 등을 위한 고성능 C++17 SIMD (`AVX-512` / `AVX2` / `SSE4.2` / `Scalar`) XPBD 본 물리 및 충돌 솔버입니다. 3D 기즈모, 인터랙티브 그랩, 키프레임 베이크를 지원합니다. **Windows x64 사전 빌드 DLL 포함.**
-- **`MMD Tools Lite`** (`v0.1.0-beta.2`) — 오프라인 일본어→영어 번역, 머티리얼 병합/아틀라스 최적화, Blender 5.3 Anime Lighting NPR 셰이더(4.2–5.2에서는 EEVEE Toon 자동 폴백), 자동 Rigify 및 페이스 컨트롤 리그 생성, 원클릭 XPBD 물리 셋업·최적화를 지원하는 경량 PMX/PMD 임포터입니다.
+- **`MMD Tools Lite`** (`v0.1.0-beta.3`) — 오프라인 일본어→영어 번역, 머티리얼 병합/아틀라스 최적화, Blender 5.3 Anime Lighting NPR 셰이더(4.2–5.2에서는 EEVEE Toon 자동 폴백), 자동 Rigify 및 페이스 컨트롤 리그 생성, 원클릭 XPBD 물리 셋업·최적화를 지원하는 경량 PMX/PMD 임포터입니다.
+
+---
+
+## Beta 4 주요 변경 사항
+
+- **MMD Tools Lite `v0.1.0-beta.3`**
+  - `CTRL_Eye.L/R`을 각 눈 본의 정확한 휴식 시선 레이에 정렬하고 `MCH-Eyes_Parent` 하위 `COPY_LOCATION`으로 `CTRL_Eyes` 동공 스케일링과 분리하여, Rigify 적용 시 Rest/Pose 모드 간 눈 사시(사팔뜨기) 오차를 `0.000°`로 수정했습니다.
+  - 기하학적 손바닥 안쪽 법선을 적용해 180° 반전되던 Rigify 손가락 굽힘 방향(엄지 손바닥 안쪽 굽힘 포함)을 수정하고, 0-인덱스·1-인덱스·중수골 포함 4본 손가락 체인(`DEF-palm.01..04`) 자동 분류를 추가했습니다.
+  - `MMD Lite` N-패널에 **`Finger Quick-Fix`** 도구를 추가했습니다: 실시간 `Test Curl` / `Reset`, 1클릭 굽힘 방향 롤 조정(`Flip 180°`, `Auto Palm`, `±90°`, `±15°`), 무손실 PMX 체인 웨이트 복원(및 기하학적 폴백)을 지원하는 `Inward / Outward` 마디 시프트, `Mirror L↔R` 및 리웨이트를 지원하는 `Edit Joints` → `Sync Joints`.
 
 ---
 
@@ -50,7 +59,7 @@
 ```text
 ├── releases/                 # Blender에 바로 설치 가능한 ZIP 패키지
 │   ├── xpbd_bone_physics-1.4.0-beta.3-windows_x64.zip
-│   └── mmd_tools_lite-0.1.0-beta.2.zip
+│   └── mmd_tools_lite-0.1.0-beta.3.zip
 ├── addons/                   # 애드온 원본 폴더 (Windows x64 DLL 포함)
 │   ├── xpbd_bone_physics/
 │   └── mmd_tools_lite/
@@ -66,7 +75,7 @@
 
 1. **[GitHub Releases](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)** 페이지(또는 저장소의 [`releases/`](releases/) 폴더)에서 아래 두 ZIP 파일을 다운로드합니다:
    - `xpbd_bone_physics-1.4.0-beta.3-windows_x64.zip`
-   - `mmd_tools_lite-0.1.0-beta.2.zip`
+   - `mmd_tools_lite-0.1.0-beta.3.zip`
 2. Blender에서 **`Edit > Preferences > Get Extensions`** 로 이동합니다.
 3. 우측 상단 **`⌄`** 메뉴에서 **`Install from Disk...`** 를 선택하거나, 각 `.zip` 파일을 Blender 창으로 드래그 앤 드롭합니다.
 4. XPBD 연동이 즉시 활성화되도록 **`XPBD Bone Physics`를 먼저 설치**한 뒤 **`MMD Tools Lite`** 를 설치하세요.

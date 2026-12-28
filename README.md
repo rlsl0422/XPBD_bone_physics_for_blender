@@ -4,15 +4,24 @@
 
 [![Blender](https://img.shields.io/badge/Blender-4.2%2B%20%7C%205.3-orange?logo=blender&logoColor=white)](https://www.blender.org/)
 [![License](https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.3-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
+[![Release](https://img.shields.io/badge/Release-v1.4.0--beta.4-green.svg)](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)
 
 > [!NOTE]
-> This is an early **Beta** release (`xpbd_bone_physics v1.4.0-beta.3` / `mmd_tools_lite v0.1.0-beta.2`). Bug reports and feedback are welcome on **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)**!
+> This is an early **Beta** release (`xpbd_bone_physics v1.4.0-beta.3` / `mmd_tools_lite v0.1.0-beta.3`). Bug reports and feedback are welcome on **[Issues](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/issues)**!
 
 Two companion Blender extensions designed to work seamlessly together:
 
 - **`XPBD Bone Physics`** (`v1.4.0-beta.3`) — High-performance C++17 SIMD (`AVX-512` / `AVX2` / `SSE4.2` / `Scalar`) XPBD bone physics & collision solver for hair, skirts, ribbons, ties, and accessories, with 3D gizmos, interactive soft grab, and keyframe baking. **Prebuilt Windows x64 DLL included.**
-- **`MMD Tools Lite`** (`v0.1.0-beta.2`) — Fast PMX/PMD importer with offline JP→EN translation, material merge/atlas optimization, Blender 5.3 Anime Lighting NPR shader (with EEVEE Toon fallback on 4.2–5.2), automated Rigify + Face Control Rig, and one-click XPBD Bone Physics setup & optimizer.
+- **`MMD Tools Lite`** (`v0.1.0-beta.3`) — Fast PMX/PMD importer with offline JP→EN translation, material merge/atlas optimization, Blender 5.3 Anime Lighting NPR shader (with EEVEE Toon fallback on 4.2–5.2), automated Rigify + Face Control Rig, and one-click XPBD Bone Physics setup & optimizer.
+
+---
+
+## What's New in Beta 4
+
+- **MMD Tools Lite `v0.1.0-beta.3`**
+  - Fixed Rigify rest-pose cross-eye/walleye deviation (`0.000°` error between Edit Mode and Pose Mode) by aligning `CTRL_Eye.L/R` along each eye bone's exact rest ray and decoupling `CTRL_Eye.L/R` from `CTRL_Eyes` pupil scaling (`COPY_LOCATION` under `MCH-Eyes_Parent`).
+  - Fixed inverted 180° Rigify finger bend/curl roll using geometric palm-inward normals (including natural thumb curl across the palm) and added automatic classification for 0-indexed, 1-indexed, and 4-bone metacarpal finger chains (`DEF-palm.01..04`).
+  - Added **`Finger Quick-Fix`** tools in the `MMD Lite` N-panel: live `Test Curl` / `Reset`, 1-click curl roll adjustments (`Flip 180°`, `Auto Palm`, `±90°`, `±15°`), `Inward / Outward` phalanx shift with lossless PMX chain weight restoration (plus geometric fallback), and `Edit Joints` → `Sync Joints` with `Mirror L↔R` and optional mesh re-weighting.
 
 ---
 
@@ -50,7 +59,7 @@ Two companion Blender extensions designed to work seamlessly together:
 ```text
 ├── releases/                 # Ready-to-install Blender extension ZIP packages
 │   ├── xpbd_bone_physics-1.4.0-beta.3-windows_x64.zip
-│   └── mmd_tools_lite-0.1.0-beta.2.zip
+│   └── mmd_tools_lite-0.1.0-beta.3.zip
 ├── addons/                   # Unpacked add-on sources (Windows x64 DLL included)
 │   ├── xpbd_bone_physics/
 │   └── mmd_tools_lite/
@@ -66,7 +75,7 @@ Two companion Blender extensions designed to work seamlessly together:
 
 1. Download both ZIP files from **[GitHub Releases](https://github.com/rlsl0422/XPBD_bone_physics_for_blender/releases)** (or [`releases/`](releases/) in this repo):
    - `xpbd_bone_physics-1.4.0-beta.3-windows_x64.zip`
-   - `mmd_tools_lite-0.1.0-beta.2.zip`
+   - `mmd_tools_lite-0.1.0-beta.3.zip`
 2. In Blender, go to **`Edit > Preferences > Get Extensions`**.
 3. Click the **`⌄`** dropdown menu in the top-right corner and choose **`Install from Disk...`** (or simply drag and drop each `.zip` file into the Blender window).
 4. Install **`XPBD Bone Physics` first**, then **`MMD Tools Lite`**, so the XPBD bridge activates immediately.

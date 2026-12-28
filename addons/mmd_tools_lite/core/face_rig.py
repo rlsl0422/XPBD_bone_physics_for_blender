@@ -365,6 +365,7 @@ def _create_eye_goggle_widgets(
     col: bpy.types.Collection,
     half_x: float,
     rad: float,
+    sub_rad: float | None = None,
 ) -> tuple[bpy.types.Object, bpy.types.Object]:
     """Create compact head-normalized binocular gaze goggle & pupil crosshair widgets in exact meters."""
     gv: list[tuple[float, float, float]] = []
@@ -386,7 +387,7 @@ def _create_eye_goggle_widgets(
 
     cv2: list[tuple[float, float, float]] = []
     ce2: list[tuple[int, int]] = []
-    pr = max(0.0042, rad * 0.52)
+    pr = max(0.0030, sub_rad) if sub_rad is not None else max(0.0042, rad * 0.52)
     _append_circle(cv2, ce2, 0.0, 0.0, pr, segs=16)
     _append_line(cv2, ce2, (-pr * 0.55, 0.0, 0.0), (pr * 0.55, 0.0, 0.0))
     _append_line(cv2, ce2, (0.0, -pr * 0.55, 0.0), (0.0, pr * 0.55, 0.0))
@@ -905,9 +906,34 @@ def build_face_control_rig(
         "mouth": _create_handle_widget(wgt_col, "WGT_MMD_Handle_Mouth", r_mouth * 0.16, "wheel"),
         "corner": _create_handle_widget(wgt_col, "WGT_MMD_Handle_Corner", r_corner * 0.25, "corner"),
     }
-    goggle_half_x = max(eye_x_abs * 0.85, r_eye * 1.8)
-    goggle_rad = max(0.010, r_eye * 0.72)
-    w_eye_master, w_eye_sub = _create_eye_goggle_widgets(wgt_col, goggle_half_x, goggle_rad)
+    def _eye_rest_target(eye_bone, look_y_val: float) -> Vector:
+        head = eye_bone.head_local.copy()
+        ray = eye_bone.tail_local - eye_bone.head_local
+        ray = ray.normalized() if ray.length > 1e-6 else Vector((0.0, -1.0, 0.0))
+        if ray.y < -1e-4:
+            t = (look_y_val - head.y) / ray.y
+            if t > 0.01:
+                return head + ray * t
+        return Vector((head.x, look_y_val, head.z))
+
+    look_y = min(
+        eye_front_y - pad_y - max(0.065, vis_eye_dist * 0.85),
+        eye_center.y - max(0.12, vis_eye_dist * 1.45),
+    )
+    if eye_l and eye_r:
+        look_y = min(look_y, min(eye_l.head_local.y, eye_r.head_local.y) - 0.10)
+        eye_target_l = _eye_rest_target(eye_l, look_y)
+        eye_target_r = _eye_rest_target(eye_r, look_y)
+        eye_goggle_center = (eye_target_l + eye_target_r) * 0.5
+        actual_half_x = abs(eye_target_l.x - eye_target_r.x) * 0.5
+    else:
+        eye_target_l = eye_target_r = eye_goggle_center = Vector((0.0, look_y, eye_center.z))
+        actual_half_x = max(eye_x_abs * 0.85, r_eye * 1.8)
+
+    goggle_rad = max(0.009, min(r_eye * 0.72, max(actual_half_x * 0.95, 0.011)))
+    goggle_half_x = max(actual_half_x, goggle_rad * 0.85)
+    sub_rad = min(max(0.0032, goggle_rad * 0.52), max(0.0032, actual_half_x * 0.72))
+    w_eye_master, w_eye_sub = _create_eye_goggle_widgets(wgt_col, goggle_half_x, goggle_rad, sub_rad=sub_rad)
 
     # --- Labeled Secondary Morph Slider HUD Board (hidden by default) ---
     slider_len = 0.042 * sc
@@ -1006,11 +1032,10 @@ def build_face_control_rig(
     slider_palette_by_bone: dict[str, str] = {}
 
     try:
-        # 1. Compact head-normalized Eye Look-At Goggle (same front band as face dials!)
+        # 1. Compact head-normalized Eye Look-At Goggle aligned along exact eye rest rays
         if eye_l and eye_r:
-            look_y = min(eye_front_y - pad_y - max(0.065, vis_eye_dist * 0.85), eye_center.y - max(0.12, vis_eye_dist * 1.45))
             mch_e = ebs.new("MCH-Eyes_Parent")
-            mch_e.head = Vector((0.0, look_y, eye_center.z))
+            mch_e.head = eye_goggle_center.copy()
             mch_e.tail = mch_e.head + Vector((0.0, 0.0, max(0.032, vis_eye_dist * 0.40)))
             mch_e.roll = 0.0
             mch_e.parent = None
@@ -1024,13 +1049,13 @@ def build_face_control_rig(
             m_eb.parent = mch_e
             eye_ctrl_bones.append(m_eb.name)
 
-            for sd, e_bone in ((".L", eye_l), (".R", eye_r)):
+            for sd, target_pos in ((".L", eye_target_l), (".R", eye_target_r)):
                 c_eb = ebs.new(f"CTRL_Eye{sd}")
-                cx = goggle_half_x if sd == ".L" else -goggle_half_x
-                c_eb.head = Vector((cx, look_y, eye_center.z))
+                c_eb.head = target_pos.copy()
                 c_eb.tail = c_eb.head + Vector((0.0, 0.0, max(0.020, vis_eye_dist * 0.26)))
                 c_eb.roll = 0.0
-                c_eb.parent = m_eb
+                # Parent to MCH-Eyes_Parent (not CTRL_Eyes) so scaling CTRL_Eyes for pupils never pulls eyes cross-eyed
+                c_eb.parent = mch_e
                 eye_ctrl_bones.append(c_eb.name)
 
         # 2. On-Face 2D Convex Wheels & 1D Corner Tracks + sibling non-selectable Guide Frames
@@ -1181,6 +1206,7 @@ def build_face_control_rig(
             eyes_pb.id_properties_ui("follow_head").update(
                 min=0.0, max=1.0, description="Follow Head bone (1) or stay fixed in root space (0)"
             )
+            eyes_pb.lock_rotation = (True, True, True)
             eyes_pb.lock_scale = (False, False, False)
             ls_con = eyes_pb.constraints.new("LIMIT_SCALE")
             ls_con.owner_space = "LOCAL"
@@ -1200,6 +1226,22 @@ def build_face_control_rig(
                 head_target_name,
                 "MMD_Eyes_ParentSwitch",
             )
+
+        for sd in (".L", ".R"):
+            c_pb = pbs.get(f"CTRL_Eye{sd}")
+            if c_pb is None:
+                continue
+            c_pb.lock_rotation = (True, True, True)
+            c_pb.lock_scale = (True, True, True)
+            for old_c in [c for c in c_pb.constraints if c.name == "MMD_Eye_FollowMaster"]:
+                c_pb.constraints.remove(old_c)
+            cl = c_pb.constraints.new("COPY_LOCATION")
+            cl.name = "MMD_Eye_FollowMaster"
+            cl.target = rig_obj
+            cl.subtarget = "CTRL_Eyes"
+            cl.target_space = "LOCAL"
+            cl.owner_space = "LOCAL"
+            cl.use_offset = True
 
         for sd, eb_name, ctrl_name in ((".L", "DEF-eye.L", "CTRL_Eye.L"), (".R", "DEF-eye.R", "CTRL_Eye.R")):
             epb = pbs.get(eb_name)

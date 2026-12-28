@@ -81,6 +81,24 @@ XPBD_COLLIDER_SOURCE_ITEMS = [
     ),
 ]
 
+FINGER_SCOPE_ITEMS = [
+    (
+        "AUTO",
+        "Auto (Sel/All)",
+        "Affect selected finger bone(s), or all 10 fingers when none are selected",
+    ),
+    (
+        "SELECTED",
+        "Selected Only",
+        "Affect only currently selected finger bone(s)",
+    ),
+    (
+        "ALL",
+        "All Fingers",
+        "Affect all 10 fingers on both hands",
+    ),
+]
+
 
 class MMDLITE_PG_SceneSettings(PropertyGroup):
     scale: FloatProperty(
@@ -183,6 +201,27 @@ class MMDLITE_PG_SceneSettings(PropertyGroup):
         description="Clear existing XPBD colliders, chains, and neighbor links before injecting",
         default=True,
     )
+    finger_tools_expanded: BoolProperty(
+        name="Finger Quick-Fix",
+        description="Show/hide fast manual finger bend direction and phalanx repair tools",
+        default=True,
+    )
+    finger_tool_scope: EnumProperty(
+        name="Target",
+        description="Which fingers to affect with Finger Quick-Fix tools",
+        items=FINGER_SCOPE_ITEMS,
+        default="AUTO",
+    )
+    finger_tool_mirror: BoolProperty(
+        name="Mirror L↔R",
+        description="Apply bend roll, phalanx shift, and manual joint sync symmetrically to both hands",
+        default=True,
+    )
+    finger_tool_reweight: BoolProperty(
+        name="Re-weight",
+        description="Update finger vertex weights when shifting phalanges or syncing manually edited joints",
+        default=True,
+    )
 
 
 class MMDLITE_PG_ObjectMetadata(PropertyGroup):
@@ -199,6 +238,7 @@ class MMDLITE_PG_ObjectMetadata(PropertyGroup):
     physics_json: StringProperty(name="Physics JSON", default="")
     morphs_json: StringProperty(name="Morphs JSON", default="")
     materials_json: StringProperty(name="Materials JSON", default="")
+    finger_source_b64: StringProperty(name="Finger Source Snapshot", default="")
     original_material_count: IntProperty(name="Original Material Count", default=0)
     optimized_material_count: IntProperty(name="Optimized Material Count", default=0)
 
